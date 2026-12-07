@@ -1,0 +1,2770 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NookLibrary</title>
+    <meta name="application-name" content="NookLibrary">
+    <meta name="apple-mobile-web-app-title" content="NookLibrary">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#202B39">
+    <link id="dynamicFavicon" rel="icon" type="image/png" href="">
+    <link id="dynamicAppleIcon" rel="apple-touch-icon" href="">
+    <link id="dynamicManifest" rel="manifest" href="">
+
+    <!-- Tipografías Editorial & UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Librerías para Lectura y Extracción de Metadatos en Navegador -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+                        serif: ['Lora', 'Georgia', 'serif']
+                    },
+                    colors: {
+                        scholar: {
+                            navy: 'var(--bg-navy)',
+                            navyDeep: 'var(--bg-navy-deep)',
+                            plum: 'var(--bg-plum)',
+                            plumLight: 'var(--bg-plum-light)',
+                            sienna: 'var(--accent-sienna)',
+                            siennaHover: 'var(--accent-sienna-hover)',
+                            gold: 'var(--accent-gold)',
+                            goldLight: 'var(--accent-gold-light)',
+                            paper: 'var(--text-paper)',
+                            muted: 'var(--text-muted)'
+                        }
+                    },
+                    boxShadow: {
+                        'scholar': '0 18px 40px -12px rgba(8, 12, 18, 0.55)',
+                        'card': '0 10px 24px -6px rgba(10, 14, 22, 0.45)',
+                        'book': '0 14px 28px -6px rgba(8, 12, 18, 0.65), 0 4px 10px -2px rgba(8, 12, 18, 0.4)'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Paleta Midnight Scholar (Modo Oscuro Original y Modo Claro Invertido) */
+        :root {
+            --bg-navy: #202B39;
+            --bg-navy-deep: #17202B;
+            --bg-plum: #4B3548;
+            --bg-plum-light: #5C4258;
+            --accent-sienna: #8C5544;
+            --accent-sienna-hover: #A16350;
+            --accent-gold: #B89A6A;
+            --accent-gold-light: #CDB285;
+            --text-paper: #E4D8C5;
+            --text-muted: #B6AA99;
+            --control-bg: #2C2332;
+        }
+
+        html.theme-light {
+            --bg-navy: #E4D8C5;
+            --bg-navy-deep: #D8C9B2;
+            --bg-plum: #EFE6D8;
+            --bg-plum-light: #F7F1E7;
+            --accent-sienna: #8C5544;
+            --accent-sienna-hover: #754435;
+            --accent-gold: #8B6F43;
+            --accent-gold-light: #A48656;
+            --text-paper: #202B39;
+            --text-muted: #4B3548;
+            --control-bg: #F5EFE4;
+        }
+
+        body {
+            background-color: var(--bg-navy);
+            color: var(--text-paper);
+            min-height: 100vh;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        .scholar-control {
+            background-color: var(--control-bg) !important;
+            color: var(--text-paper) !important;
+            border: 1px solid rgba(184, 154, 106, 0.35) !important;
+            color-scheme: dark;
+        }
+
+        html.theme-light .scholar-control {
+            color-scheme: light;
+        }
+
+        .scholar-control::placeholder {
+            color: var(--text-muted) !important;
+            opacity: 0.78;
+        }
+
+        .scholar-control option {
+            background-color: var(--bg-navy);
+            color: var(--text-paper);
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(32, 43, 57, 0.35);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(184, 154, 106, 0.38);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(184, 154, 106, 0.65);
+        }
+
+        /* Efecto de portada física */
+        .book-cover-frame {
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+        }
+        .book-card:hover .book-cover-frame {
+            transform: translateY(-6px);
+            box-shadow: 0 22px 38px -8px rgba(8, 12, 18, 0.65);
+        }
+        .book-spine-crease {
+            background: linear-gradient(90deg,
+                rgba(255,255,255,0.22) 0%,
+                rgba(255,255,255,0.03) 4%,
+                rgba(0,0,0,0.24) 7%,
+                rgba(255,255,255,0.08) 10%,
+                rgba(0,0,0,0) 18%
+            );
+        }
+
+        /* Hoja editorial centrada en pantallas horizontales (>= 900px) */
+        @media (min-width: 900px) {
+            .reader-binding-single {
+                max-width: 740px;
+                height: 82vh;
+                padding: 12px 14px;
+                border-radius: 22px;
+                background: linear-gradient(180deg, #4B3548 0%, #3A2838 100%);
+                border: 1.5px solid rgba(184, 154, 106, 0.42);
+                box-shadow: 0 26px 60px -14px rgba(8, 12, 18, 0.68);
+            }
+
+            .reader-page-sheet {
+                border-radius: 14px;
+                box-shadow: inset 0 0 0 1px rgba(184, 154, 106, 0.22);
+            }
+        }
+
+        #epubViewer iframe {
+            border: none !important;
+            display: block !important;
+        }
+
+        /* Animación de entrada */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-modal {
+            animation: fadeSlideUp 0.22s ease-out forwards;
+        }
+
+        /* Separador virtual colgante */
+        @keyframes bookmarkDrop {
+            0% { transform: translateY(-100%); opacity: 0; }
+            70% { transform: translateY(4px); opacity: 1; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .bookmark-ribbon {
+            animation: bookmarkDrop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            transition: transform 0.25s ease, filter 0.2s ease;
+            filter: drop-shadow(0 8px 14px rgba(8, 12, 18, 0.35));
+        }
+        .bookmark-ribbon:hover {
+            transform: translateY(4px);
+        }
+        .bookmark-ribbon.bookmark-collapsed {
+            transform: translateY(-68%);
+        }
+        .bookmark-ribbon.bookmark-collapsed:hover {
+            transform: translateY(-52%);
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-scholar-sienna selection:text-scholar-paper">
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 1: INICIO DE SESIÓN PRIVADO POR PERFIL                       -->
+    <!-- ===================================================================== -->
+    <div id="authScreen" class="min-h-screen flex flex-col items-center justify-center p-5 relative overflow-hidden">
+        <div class="w-full max-w-md z-10">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-scholar-plum border border-scholar-gold/35 shadow-scholar mb-4 p-1.5">
+                    <div id="authPixelLogo" class="w-full h-full"></div>
+                </div>
+                <h1 class="font-display font-bold text-4xl text-scholar-paper tracking-tight">NookLibrary</h1>
+                <p class="text-sm text-scholar-muted mt-1.5">Biblioteca compartida · Lecturas personales</p>
+            </div>
+
+            <!-- Tarjeta de Acceso -->
+            <div class="bg-scholar-plum rounded-3xl border border-scholar-gold/25 shadow-scholar p-6 sm:p-8">
+                <div class="mb-6">
+                    <label class="block text-xs font-semibold uppercase tracking-widest text-scholar-gold mb-3">Seleccionar perfil</label>
+                    <div class="grid grid-cols-2 gap-3" id="loginProfileSelector">
+                        <button type="button" onclick="selectLoginProfile('Chocorrol')" id="loginCard_Chocorrol"
+                            class="group p-4 rounded-2xl border border-scholar-gold bg-scholar-sienna text-left transition shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="w-9 h-9 rounded-xl bg-scholar-navy text-scholar-gold flex items-center justify-center font-display font-bold text-lg border border-scholar-gold/30">
+                                    C
+                                </div>
+                                <svg class="w-4 h-4 text-scholar-gold" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+                                </svg>
+                            </div>
+                            <p class="font-display font-bold text-xl text-scholar-paper">Chocorrol</p>
+                            <p class="text-[11px] text-scholar-paper/80 mt-0.5">Mis lecturas</p>
+                        </button>
+
+                        <button type="button" onclick="selectLoginProfile('Pastelito')" id="loginCard_Pastelito"
+                            class="group p-4 rounded-2xl border border-scholar-gold/20 bg-scholar-navy/70 hover:bg-scholar-navy text-left transition">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="w-9 h-9 rounded-xl bg-scholar-plumLight text-scholar-paper flex items-center justify-center font-display font-bold text-lg border border-scholar-gold/20">
+                                    P
+                                </div>
+                                <i data-lucide="lock" class="w-3.5 h-3.5 text-scholar-muted"></i>
+                            </div>
+                            <p class="font-display font-bold text-xl text-scholar-paper">Pastelito</p>
+                            <p class="text-[11px] text-scholar-muted mt-0.5">Mis lecturas</p>
+                        </button>
+                    </div>
+                </div>
+
+                <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="loginPasswordInput" class="block text-xs font-semibold uppercase tracking-widest text-scholar-gold">Contraseña</label>
+                            <span class="text-[11px] text-scholar-muted">Sincronizado</span>
+                        </div>
+                        <div class="relative">
+                            <input type="password" id="loginPasswordInput" required placeholder="Ingresa tu contraseña"
+                                class="scholar-control w-full pl-4 pr-11 py-3 rounded-2xl text-sm focus:outline-none focus:border-scholar-gold transition">
+                            <button type="button" onclick="togglePasswordVisibility('loginPasswordInput', 'loginEyeIcon')"
+                                class="absolute right-3.5 top-1/2 -translate-y-1/2 text-scholar-muted hover:text-scholar-gold transition">
+                                <i data-lucide="eye" id="loginEyeIcon" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <p id="loginErrorMsg" class="hidden text-xs text-scholar-goldLight font-medium mt-2 flex items-center gap-1.5">
+                            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                            <span>Contraseña incorrecta.</span>
+                        </p>
+                    </div>
+
+                    <button type="submit" id="loginSubmitBtn"
+                        class="w-full py-3.5 rounded-2xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-sm border border-scholar-gold/30 shadow-card transition flex items-center justify-center gap-2">
+                        <span>Entrar a NookLibrary</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4 text-scholar-goldLight"></i>
+                    </button>
+                </form>
+
+                <div class="mt-6 pt-4 border-t border-scholar-gold/15 flex items-center justify-between text-xs text-scholar-muted">
+                    <span id="authCloudStatus" class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-scholar-gold"></span>
+                        Modo local activo
+                    </span>
+                    <button type="button" onclick="openModal('supabaseModal')" class="text-scholar-gold hover:text-scholar-goldLight font-medium transition">
+                        Configurar nube
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 2: APLICACIÓN PRINCIPAL (MIS LECTURAS + BIBLIOTECA GLOBAL)   -->
+    <!-- ===================================================================== -->
+    <div id="appContainer" class="hidden min-h-screen flex flex-col">
+        <!-- Barra Superior Limpia -->
+        <header class="sticky top-0 z-30 bg-scholar-navy/95 backdrop-blur-md border-b border-scholar-gold/20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                <!-- Botón Principal con Menú Desplegable -->
+                <div class="relative" id="mainMenuWrapper">
+                    <button type="button" onclick="toggleMainMenu()" id="mainMenuButton"
+                        class="flex items-center gap-3 px-2.5 py-1.5 rounded-2xl hover:bg-scholar-plum/60 border border-transparent hover:border-scholar-gold/25 transition">
+                        <div id="headerPixelLogo" class="w-9 h-9 rounded-xl bg-scholar-plum border border-scholar-gold/35 flex items-center justify-center p-1 overflow-hidden">
+                        </div>
+                        <div class="text-left">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-display font-bold text-xl tracking-tight text-scholar-paper leading-none">NookLibrary</span>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                            </div>
+                            <span class="text-[11px] text-scholar-muted block mt-0.5" id="headerUserSubtitle">Perfil de Chocorrol</span>
+                        </div>
+                    </button>
+
+                    <!-- Lista Desplegable del Botón Principal -->
+                    <div id="mainMenuDropdown" class="hidden absolute left-0 mt-2 w-64 rounded-2xl bg-scholar-plum border border-scholar-gold/30 shadow-scholar py-2 z-50 animate-modal">
+                        <div class="px-4 py-2 border-b border-scholar-gold/15">
+                            <p class="text-[11px] uppercase tracking-widest text-scholar-gold font-semibold">Preferencias y cuenta</p>
+                        </div>
+
+                        <!-- Toggle Modo Claro / Oscuro -->
+                        <button type="button" onclick="toggleColorTheme()" class="w-full px-4 py-2.5 text-left text-xs text-scholar-paper hover:bg-scholar-navy/60 flex items-center justify-between transition">
+                            <span class="flex items-center gap-2.5">
+                                <i data-lucide="sun-moon" class="w-4 h-4 text-scholar-gold"></i>
+                                <span id="themeToggleLabel">Modo Claro</span>
+                            </span>
+                            <span id="themeBadgePill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-scholar-navy text-scholar-gold border border-scholar-gold/30">
+                                Oscuro
+                            </span>
+                        </button>
+
+                        <!-- Toggle Mini Barra de Progreso -->
+                        <button type="button" onclick="toggleProgressBars()" class="w-full px-4 py-2.5 text-left text-xs text-scholar-paper hover:bg-scholar-navy/60 flex items-center justify-between transition">
+                            <span class="flex items-center gap-2.5">
+                                <i data-lucide="bar-chart-2" class="w-4 h-4 text-scholar-gold"></i>
+                                <span>Barra de progreso</span>
+                            </span>
+                            <span id="progressTogglePill" class="w-9 h-5 rounded-full bg-scholar-sienna p-0.5 flex items-center transition">
+                                <span id="progressToggleDot" class="w-4 h-4 rounded-full bg-scholar-paper transform translate-x-4 transition"></span>
+                            </span>
+                        </button>
+
+                        <!-- Elegir Separador Virtual -->
+                        <button type="button" onclick="closeMainMenu(); openBookmarkModal();" class="w-full px-4 py-2.5 text-left text-xs text-scholar-paper hover:bg-scholar-navy/60 flex items-center justify-between transition">
+                            <span class="flex items-center gap-2.5">
+                                <i data-lucide="bookmark" class="w-4 h-4 text-scholar-gold"></i>
+                                <span>Separador virtual</span>
+                            </span>
+                            <span class="text-[10px] text-scholar-gold capitalize" id="menuBookmarkStyleLabel">Cobija</span>
+                        </button>
+
+                        <!-- Sincronizar Supabase -->
+                        <button type="button" onclick="closeMainMenu(); openModal('supabaseModal');" class="w-full px-4 py-2.5 text-left text-xs text-scholar-paper hover:bg-scholar-navy/60 flex items-center justify-between transition">
+                            <span class="flex items-center gap-2.5">
+                                <i data-lucide="cloud" class="w-4 h-4 text-scholar-gold"></i>
+                                <span>Sincronizar nube</span>
+                            </span>
+                            <span id="menuCloudBadge" class="w-2 h-2 rounded-full bg-scholar-gold"></span>
+                        </button>
+
+                        <!-- Cambiar Contraseña -->
+                        <button type="button" onclick="closeMainMenu(); openProfileSettingsModal();" class="w-full px-4 py-2.5 text-left text-xs text-scholar-paper hover:bg-scholar-navy/60 flex items-center gap-2.5 transition">
+                            <i data-lucide="key-round" class="w-4 h-4 text-scholar-gold"></i>
+                            <span>Cambiar contraseña</span>
+                        </button>
+
+                        <div class="my-1 border-t border-scholar-gold/15"></div>
+
+                        <!-- Cerrar Sesión -->
+                        <button type="button" onclick="closeMainMenu(); logoutUser();" class="w-full px-4 py-2.5 text-left text-xs text-scholar-goldLight hover:bg-scholar-sienna/35 flex items-center gap-2.5 font-medium transition">
+                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                            <span>Cerrar sesión</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Botón Único de Acción Principal: Subir Libro a la Biblioteca Global -->
+                <div class="flex items-center">
+                    <button onclick="openUploadModal()" class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/35 shadow-sm transition">
+                        <i data-lucide="plus" class="w-4 h-4 text-scholar-goldLight"></i>
+                        <span>Añadir libro</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Contenido Principal -->
+        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-14 flex-1">
+            <!-- Selector de Vista: Mis Lecturas vs Biblioteca Global -->
+            <div class="flex items-center gap-2 mb-6">
+                <div class="inline-flex p-1 rounded-2xl bg-scholar-plum/85 border border-scholar-gold/25">
+                    <button type="button" onclick="switchLibraryView('MY_READS')" id="tabMyReads"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold bg-scholar-sienna text-scholar-paper border border-scholar-gold/35 shadow-sm transition flex items-center gap-2">
+                        <i data-lucide="book-open-check" class="w-3.5 h-3.5 text-scholar-goldLight"></i>
+                        <span>Mis lecturas</span>
+                        <span id="badgeMyReadsCount" class="px-1.5 py-0.5 rounded-full text-[10px] bg-scholar-navy/70 text-scholar-gold">0</span>
+                    </button>
+
+                    <button type="button" onclick="switchLibraryView('GLOBAL')" id="tabGlobalLibrary"
+                        class="px-4 py-2 rounded-xl text-xs font-medium text-scholar-muted hover:text-scholar-paper transition flex items-center gap-2">
+                        <i data-lucide="library" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                        <span>Biblioteca global</span>
+                        <span id="badgeGlobalCount" class="px-1.5 py-0.5 rounded-full text-[10px] bg-scholar-navy/50 text-scholar-muted">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Encabezado de Colección y Filtros -->
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7 pb-5 border-b border-scholar-gold/20">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-scholar-gold" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+                        </svg>
+                        <h2 id="librarySectionTitle" class="font-display font-bold text-3xl text-scholar-paper tracking-tight">Lecturas de Chocorrol</h2>
+                    </div>
+                    <p id="librarySubtitle" class="text-xs text-scholar-muted mt-1">Libros que has abierto o estás leyendo</p>
+                </div>
+
+                <!-- Buscador y Filtro de Estado -->
+                <div class="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
+                    <div class="relative flex-1 sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-scholar-gold/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="searchInput" oninput="renderBooks()" placeholder="Buscar título o autor..."
+                            class="scholar-control w-full pl-10 pr-4 py-2 rounded-2xl text-xs focus:outline-none transition">
+                    </div>
+
+                    <select id="statusFilter" onchange="renderBooks()"
+                        class="scholar-control px-3.5 py-2 rounded-2xl text-xs focus:outline-none cursor-pointer">
+                        <option value="ALL">Todos los estados</option>
+                        <option value="READING">Leyendo</option>
+                        <option value="UNREAD">Sin empezar</option>
+                        <option value="FINISHED">Terminados</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Cuadrícula de Portadas -->
+            <div id="booksGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-5 gap-y-8"></div>
+
+            <!-- Estado Vacío -->
+            <div id="emptyState" class="hidden text-center py-20 px-4">
+                <div class="w-14 h-14 bg-scholar-plum rounded-2xl flex items-center justify-center mx-auto mb-4 border border-scholar-gold/25">
+                    <i data-lucide="book" class="w-6 h-6 text-scholar-gold"></i>
+                </div>
+                <h3 id="emptyStateTitle" class="font-display font-bold text-2xl text-scholar-paper">Aún no has abierto ningún libro</h3>
+                <p id="emptyStateDesc" class="text-xs text-scholar-muted max-w-xs mx-auto mt-1.5 mb-5">Explora la Biblioteca Global para comenzar una lectura o sube un libro nuevo para ambos.</p>
+                <div class="flex items-center justify-center gap-2.5">
+                    <button id="emptyExploreGlobalBtn" onclick="switchLibraryView('GLOBAL')" class="px-5 py-2.5 rounded-2xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/30 transition">
+                        Ver Biblioteca Global
+                    </button>
+                    <button id="emptyAddBookBtn" onclick="openUploadModal()" class="hidden px-5 py-2.5 rounded-2xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/30 transition">
+                        Añadir primer libro
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: CAMBIAR CONTRASEÑA                                             -->
+    <!-- ===================================================================== -->
+    <div id="profileModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-scholar-plum w-full max-w-md rounded-3xl border border-scholar-gold/30 shadow-scholar overflow-hidden animate-modal">
+            <div class="px-6 py-4 border-b border-scholar-gold/20 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="key-round" class="w-4 h-4 text-scholar-gold"></i>
+                    <h3 class="font-display font-bold text-xl text-scholar-paper">Seguridad de Cuenta</h3>
+                </div>
+                <button onclick="closeModal('profileModal')" class="p-1.5 rounded-xl hover:bg-scholar-navy text-scholar-muted hover:text-scholar-paper transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handlePasswordUpdate(event)" class="p-6 space-y-4">
+                <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-scholar-navy/80 border border-scholar-gold/20">
+                    <div id="profileModalAvatar" class="w-10 h-10 rounded-xl bg-scholar-sienna text-scholar-paper flex items-center justify-center font-display font-bold text-lg border border-scholar-gold/30">
+                        C
+                    </div>
+                    <div>
+                        <p id="profileModalName" class="font-display font-bold text-lg text-scholar-paper leading-none">Chocorrol</p>
+                        <p class="text-[11px] text-scholar-muted mt-1">Se sincroniza en todos tus dispositivos</p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-scholar-gold mb-1.5">Contraseña actual</label>
+                    <input type="password" id="currentPwdInput" required placeholder="••••••••"
+                        class="scholar-control w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-scholar-gold mb-1.5">Nueva contraseña</label>
+                    <input type="password" id="newPwdInput" required minlength="4" placeholder="Mínimo 4 caracteres"
+                        class="scholar-control w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-scholar-gold mb-1.5">Confirmar nueva contraseña</label>
+                    <input type="password" id="confirmPwdInput" required minlength="4" placeholder="Repite la nueva contraseña"
+                        class="scholar-control w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none">
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('profileModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-scholar-muted hover:text-scholar-paper">Cancelar</button>
+                    <button type="submit" id="savePwdBtn" class="px-5 py-2.5 rounded-xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/30 transition">
+                        Actualizar contraseña
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: SUBIR LIBRO A LA BIBLIOTECA GLOBAL                             -->
+    <!-- ===================================================================== -->
+    <div id="uploadModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-scholar-plum w-full max-w-lg rounded-3xl border border-scholar-gold/30 shadow-scholar overflow-hidden animate-modal">
+            <div class="px-6 py-4 border-b border-scholar-gold/20 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="book-plus" class="w-4 h-4 text-scholar-gold"></i>
+                    <h3 class="font-display font-bold text-xl text-scholar-paper" id="uploadModalTitle">Añadir a Biblioteca Global</h3>
+                </div>
+                <button onclick="closeModal('uploadModal')" class="p-1.5 rounded-xl hover:bg-scholar-navy text-scholar-muted hover:text-scholar-paper transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form id="uploadForm" onsubmit="handleBookUpload(event)" class="p-6 space-y-4">
+                <div id="dropZone" onclick="document.getElementById('bookFileInput').click()"
+                    class="border border-dashed border-scholar-gold/45 hover:border-scholar-gold bg-scholar-navy/60 hover:bg-scholar-navy rounded-2xl p-6 text-center cursor-pointer transition group">
+                    <input type="file" id="bookFileInput" accept=".epub,.pdf,.txt,.cbz" class="hidden" onchange="handleFileSelected(event)">
+                    <div class="w-11 h-11 bg-scholar-plum rounded-xl flex items-center justify-center mx-auto mb-2.5 border border-scholar-gold/30 group-hover:scale-105 transition">
+                        <i data-lucide="file-up" class="w-5 h-5 text-scholar-gold"></i>
+                    </div>
+                    <p class="font-medium text-sm text-scholar-paper" id="dropZoneTitle">Seleccionar archivo EPUB, PDF o TXT</p>
+                    <p class="text-[11px] text-scholar-muted mt-1" id="dropZoneSubtitle">Disponible para ambos en la Biblioteca Global</p>
+                </div>
+
+                <div class="flex gap-4 items-start">
+                    <div class="w-24 aspect-[2/3] rounded-xl bg-scholar-navy border border-scholar-gold/30 overflow-hidden shrink-0 relative flex items-center justify-center shadow-card">
+                        <img id="previewCoverImg" src="" alt="Portada" class="w-full h-full object-cover hidden">
+                        <div id="previewCoverPlaceholder" class="text-center p-2">
+                            <i data-lucide="image" class="w-5 h-5 text-scholar-muted mx-auto mb-1"></i>
+                            <span class="text-[10px] text-scholar-muted block">Portada</span>
+                        </div>
+                        <button type="button" onclick="document.getElementById('customCoverInput').click()" title="Cambiar imagen de portada"
+                            class="absolute bottom-1.5 right-1.5 p-1.5 bg-scholar-plum/90 rounded-lg border border-scholar-gold/30 hover:bg-scholar-sienna transition">
+                            <i data-lucide="camera" class="w-3 h-3 text-scholar-paper"></i>
+                        </button>
+                        <input type="file" id="customCoverInput" accept="image/*" class="hidden" onchange="handleCustomCover(event)">
+                    </div>
+
+                    <div class="flex-1 space-y-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-scholar-gold mb-1">Título</label>
+                            <input type="text" id="bookTitleInput" required placeholder="Título de la obra"
+                                class="scholar-control w-full px-3.5 py-2 rounded-xl text-sm focus:outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-scholar-gold mb-1">Autor</label>
+                            <input type="text" id="bookAuthorInput" required placeholder="Nombre del autor"
+                                class="scholar-control w-full px-3.5 py-2 rounded-xl text-sm focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-scholar-gold/20">
+                    <button type="button" onclick="closeModal('uploadModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-scholar-muted hover:text-scholar-paper transition">Cancelar</button>
+                    <button type="submit" id="submitUploadBtn" class="px-5 py-2.5 rounded-xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/30 flex items-center gap-2 transition">
+                        <i data-lucide="check" class="w-4 h-4 text-scholar-goldLight"></i>
+                        <span>Guardar en Biblioteca Global</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: DETALLE DEL LIBRO                                              -->
+    <!-- ===================================================================== -->
+    <div id="bookDetailModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-scholar-plum w-full max-w-xl rounded-3xl border border-scholar-gold/30 shadow-scholar overflow-hidden animate-modal">
+            <div class="p-6 sm:p-7 flex flex-col sm:flex-row gap-6">
+                <div class="w-36 sm:w-40 aspect-[2/3] rounded-2xl overflow-hidden shadow-book mx-auto sm:mx-0 shrink-0 relative border border-scholar-gold/25">
+                    <img id="detailCover" src="" alt="Portada" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 book-spine-crease pointer-events-none"></div>
+                </div>
+
+                <div class="flex-1 flex flex-col justify-between text-center sm:text-left">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-1.5">
+                                <span id="detailFormat" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-scholar-navy text-scholar-gold border border-scholar-gold/30">EPUB</span>
+                                <span id="detailUploader" class="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-scholar-navy/70 text-scholar-muted border border-scholar-gold/20">Subido por Chocorrol</span>
+                            </div>
+                            <button onclick="closeModal('bookDetailModal')" class="p-1.5 rounded-xl hover:bg-scholar-navy text-scholar-muted hover:text-scholar-paper">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <h3 id="detailTitle" class="font-display font-bold text-2xl text-scholar-paper leading-tight">Título</h3>
+                        <p id="detailAuthor" class="text-xs font-medium text-scholar-muted mt-1">Autor</p>
+
+                        <!-- Progreso de lectura personal -->
+                        <div class="mt-4 p-3.5 rounded-2xl bg-scholar-navy/85 border border-scholar-gold/20">
+                            <div class="flex items-center justify-between text-xs mb-1.5">
+                                <span id="detailProgressOwnerLabel" class="text-scholar-muted">Tu progreso de lectura</span>
+                                <span id="detailProgressPct" class="font-semibold text-scholar-gold">0%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-scholar-plum rounded-full overflow-hidden">
+                                <div id="detailProgressBar" class="h-full bg-scholar-sienna transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Acción -->
+                    <div class="mt-5 flex flex-wrap gap-2 justify-center sm:justify-start">
+                        <button id="detailReadBtn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/30 flex items-center justify-center gap-2 transition">
+                            <i data-lucide="book-open" class="w-4 h-4 text-scholar-goldLight"></i>
+                            <span>Leer ahora</span>
+                        </button>
+                        <button id="detailDownloadBtn" class="px-4 py-2.5 rounded-xl bg-scholar-navy hover:bg-scholar-navyDeep border border-scholar-gold/30 text-scholar-paper font-medium text-xs flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                            <span>Descargar</span>
+                        </button>
+                        <button id="detailRemoveShelfBtn" class="hidden p-2.5 rounded-xl bg-scholar-navy hover:bg-scholar-navyDeep border border-scholar-gold/20 text-scholar-muted hover:text-scholar-gold transition" title="Quitar de Mis Lecturas">
+                            <i data-lucide="bookmark-minus" class="w-4 h-4"></i>
+                        </button>
+                        <button id="detailDeleteBtn" class="p-2.5 rounded-xl bg-scholar-navy hover:bg-scholar-sienna/50 border border-scholar-gold/20 text-scholar-muted hover:text-scholar-paper transition" title="Eliminar de Biblioteca Global">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- OVERLAY: LECTOR INTEGRADO EN NAVEGADOR                                -->
+    <!-- ===================================================================== -->
+    <div id="readerOverlay" class="fixed inset-0 z-50 hidden bg-scholar-navyDeep flex flex-col">
+        <!-- Barra Superior Limpia y Minimalista -->
+        <div class="px-3.5 sm:px-6 py-2.5 border-b border-scholar-gold/25 bg-scholar-navy flex items-center justify-between gap-2.5 shrink-0 relative">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <button onclick="closeReader()" class="px-3 py-1.5 rounded-xl bg-scholar-plum hover:bg-scholar-sienna border border-scholar-gold/30 text-scholar-paper font-medium text-xs flex items-center gap-1.5 shrink-0 transition">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                    <span>Cerrar</span>
+                </button>
+                <div class="min-w-0 flex-1">
+                    <h4 id="readerBookTitle" class="font-display font-bold text-base sm:text-lg text-scholar-paper truncate leading-tight">Título</h4>
+                    <p id="readerLocationLabel" class="text-[10px] sm:text-[11px] text-scholar-muted truncate mt-0.5">Preparando lectura...</p>
+                </div>
+            </div>
+
+            <!-- Botón Único de Ajustes en Móvil (< md) -->
+            <div class="flex md:hidden items-center gap-1.5 shrink-0">
+                <button type="button" onclick="toggleMobileReaderDrawer()" id="btnMobileReaderSettings"
+                    class="p-2 rounded-xl bg-scholar-plum hover:bg-scholar-plumLight border border-scholar-gold/30 text-scholar-paper transition" aria-label="Ajustes de lectura">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 text-scholar-gold"></i>
+                </button>
+            </div>
+
+            <!-- Controles Completos en Tablet / Escritorio (>= md) -->
+            <div class="hidden md:flex items-center gap-2 shrink-0">
+                <!-- Botón Capítulos -->
+                <button onclick="openChaptersModal()" id="readerChaptersBtn" class="hidden px-3 py-1.5 rounded-xl bg-scholar-plum hover:bg-scholar-plumLight border border-scholar-gold/30 text-scholar-paper font-medium text-xs flex items-center gap-1.5 transition" title="Índice de capítulos">
+                    <i data-lucide="list" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                    <span>Capítulos</span>
+                </button>
+
+                <!-- Botón Separador Virtual -->
+                <button onclick="openBookmarkModal()" id="readerBookmarkBtn" class="px-3 py-1.5 rounded-xl bg-scholar-plum hover:bg-scholar-plumLight border border-scholar-gold/30 text-scholar-paper font-medium text-xs flex items-center gap-1.5 transition" title="Separador virtual">
+                    <i data-lucide="bookmark" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                    <span>Separador</span>
+                </button>
+
+                <div id="readerFontControls" class="flex items-center bg-scholar-plum/85 border border-scholar-gold/25 rounded-xl p-0.5">
+                    <button onclick="changeReaderFontSize(-10)" class="px-2 py-1 text-xs font-semibold text-scholar-paper hover:bg-scholar-navy rounded-lg">A-</button>
+                    <button onclick="changeReaderFontSize(10)" class="px-2 py-1 text-xs font-semibold text-scholar-paper hover:bg-scholar-navy rounded-lg">A+</button>
+                </div>
+
+                <div id="readerZoomControls" class="hidden flex items-center bg-scholar-plum/85 border border-scholar-gold/25 rounded-xl p-0.5">
+                    <button onclick="changePdfZoom(-0.2)" class="p-1.5 text-scholar-paper hover:bg-scholar-navy rounded-lg"><i data-lucide="zoom-out" class="w-3.5 h-3.5"></i></button>
+                    <button onclick="changePdfZoom(0.2)" class="p-1.5 text-scholar-paper hover:bg-scholar-navy rounded-lg"><i data-lucide="zoom-in" class="w-3.5 h-3.5"></i></button>
+                </div>
+
+                <!-- Temas de Papel Claro del Lector -->
+                <div class="flex items-center gap-1.5 bg-scholar-plum/85 border border-scholar-gold/25 rounded-xl p-1">
+                    <button onclick="setReaderTheme('ivory')" id="themeSwatch_ivory" class="w-5 h-5 rounded-md bg-[#FAF7F2] border border-scholar-gold/70 transition" title="Papel Marfil"></button>
+                    <button onclick="setReaderTheme('sepia')" id="themeSwatch_sepia" class="w-5 h-5 rounded-md bg-[#E4D8C5] border border-scholar-sienna transition" title="Pergamino Clásico"></button>
+                    <button onclick="setReaderTheme('cream')" id="themeSwatch_cream" class="w-5 h-5 rounded-md bg-[#F3E8D2] border border-scholar-gold/70 transition" title="Papel Crema Cálido"></button>
+                </div>
+
+                <button onclick="markBookAsFinished()" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-scholar-sienna/40 hover:bg-scholar-sienna border border-scholar-gold/35 text-scholar-paper font-medium text-xs transition">
+                    <i data-lucide="check" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                    <span>Completar</span>
+                </button>
+            </div>
+
+            <!-- Panel Desplegable Limpio en Móvil (< md) -->
+            <div id="mobileReaderDrawer" class="hidden md:hidden absolute right-3.5 top-full mt-2 w-64 rounded-2xl bg-scholar-plum border border-scholar-gold/35 shadow-scholar p-3.5 z-40 space-y-3 animate-modal">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-scholar-paper">Tamaño de letra</span>
+                    <div class="flex items-center bg-scholar-navy border border-scholar-gold/25 rounded-xl p-0.5">
+                        <button onclick="changeReaderFontSize(-10)" class="px-2.5 py-1 text-xs font-semibold text-scholar-paper">A-</button>
+                        <button onclick="changeReaderFontSize(10)" class="px-2.5 py-1 text-xs font-semibold text-scholar-paper">A+</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-scholar-paper">Tono de papel</span>
+                    <div class="flex items-center gap-2 bg-scholar-navy border border-scholar-gold/25 rounded-xl p-1">
+                        <button onclick="setReaderTheme('ivory')" class="w-5 h-5 rounded-md bg-[#FAF7F2] border border-scholar-gold/70" title="Papel Marfil"></button>
+                        <button onclick="setReaderTheme('sepia')" class="w-5 h-5 rounded-md bg-[#E4D8C5] border border-scholar-sienna" title="Pergamino"></button>
+                        <button onclick="setReaderTheme('cream')" class="w-5 h-5 rounded-md bg-[#F3E8D2] border border-scholar-gold/70" title="Crema Cálido"></button>
+                    </div>
+                </div>
+
+                <div class="pt-1 border-t border-scholar-gold/15 flex flex-col gap-2">
+                    <button onclick="closeMobileReaderDrawer(); openChaptersModal();" id="mobileChaptersBtn" class="hidden w-full py-2 px-3 rounded-xl bg-scholar-navy hover:bg-scholar-navyDeep border border-scholar-gold/25 text-xs font-semibold text-scholar-paper flex items-center justify-center gap-2">
+                        <i data-lucide="list" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                        <span>Ver capítulos</span>
+                    </button>
+                    <button onclick="closeMobileReaderDrawer(); openBookmarkModal();" class="w-full py-2 px-3 rounded-xl bg-scholar-navy hover:bg-scholar-navyDeep border border-scholar-gold/25 text-xs font-semibold text-scholar-paper flex items-center justify-center gap-2">
+                        <i data-lucide="bookmark" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                        <span>Separador virtual</span>
+                    </button>
+                    <button onclick="closeMobileReaderDrawer(); markBookAsFinished();" class="w-full py-2 px-3 rounded-xl bg-scholar-sienna/50 hover:bg-scholar-sienna border border-scholar-gold/30 text-xs font-semibold text-scholar-paper flex items-center justify-center gap-2">
+                        <i data-lucide="check" class="w-3.5 h-3.5 text-scholar-gold"></i>
+                        <span>Marcar como terminado</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Área Central de Lectura -->
+        <div id="readerStage" class="flex-1 min-h-0 relative overflow-hidden flex items-center justify-center lg:px-14 lg:py-4 bg-scholar-navyDeep">
+            <!-- Botón Lateral Izquierdo en Escritorio -->
+            <button onclick="readerPrev()" class="hidden lg:flex items-center justify-center w-11 h-11 rounded-full bg-scholar-plum/85 hover:bg-scholar-sienna border border-scholar-gold/30 text-scholar-paper shadow-card mr-4 shrink-0 transition" title="Página anterior (←)">
+                <i data-lucide="chevron-left" class="w-5 h-5 text-scholar-gold"></i>
+            </button>
+
+            <!-- Encuadernación Exterior (Página Única Centrada en PC; Fullscreen en Móvil) -->
+            <div id="readerBindingFrame" class="w-full h-full reader-binding-single transition-all duration-300 flex items-center justify-center">
+                <!-- Hoja Interior -->
+                <div id="readerViewport" class="w-full h-full relative overflow-hidden bg-[#E4D8C5] reader-page-sheet transition-colors duration-200">
+                    <!-- Separador Virtual Colgante -->
+                    <div id="virtualBookmarkOverlay" onclick="toggleBookmarkCollapse()" title="Separador guardado (clic para recoger o desplegar)"
+                        class="hidden absolute top-0 right-5 sm:right-10 z-30 cursor-pointer select-none bookmark-ribbon">
+                        <div id="virtualBookmarkVisual" class="w-14 sm:w-16"></div>
+                    </div>
+
+                    <!-- Visor EPUB Paginado -->
+                    <div id="epubViewer" class="w-full h-full hidden overflow-hidden"></div>
+
+                    <!-- Visor PDF -->
+                    <div id="pdfViewer" class="w-full h-full hidden overflow-y-auto p-4 sm:p-8 flex flex-col items-center gap-4">
+                        <canvas id="pdfCanvas" class="shadow-scholar rounded-lg max-w-full"></canvas>
+                    </div>
+
+                    <!-- Visor TXT -->
+                    <div id="textViewer" class="w-full h-full hidden overflow-y-auto p-6 sm:p-14 max-w-2xl mx-auto font-serif text-lg leading-relaxed whitespace-pre-wrap"></div>
+                </div>
+            </div>
+
+            <!-- Botón Lateral Derecho en Escritorio -->
+            <button onclick="readerNext()" class="hidden lg:flex items-center justify-center w-11 h-11 rounded-full bg-scholar-plum/85 hover:bg-scholar-sienna border border-scholar-gold/30 text-scholar-paper shadow-card ml-4 shrink-0 transition" title="Página siguiente (→)">
+                <i data-lucide="chevron-right" class="w-5 h-5 text-scholar-gold"></i>
+            </button>
+        </div>
+
+        <!-- Barra Inferior Minimalista -->
+        <div class="px-5 sm:px-6 py-2 sm:py-2.5 border-t border-scholar-gold/20 bg-scholar-navy flex items-center justify-between shrink-0">
+            <button onclick="readerPrev()" class="w-10 h-9 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 rounded-xl bg-scholar-plum/80 hover:bg-scholar-sienna border border-scholar-gold/25 text-scholar-paper font-medium text-xs flex items-center justify-center gap-1 transition" aria-label="Anterior">
+                <i data-lucide="chevron-left" class="w-4 h-4 text-scholar-gold"></i>
+                <span class="hidden sm:inline">Anterior</span>
+            </button>
+
+            <div class="flex items-center gap-2.5">
+                <span id="readerChapterPill" class="hidden sm:inline-block px-3 py-1 rounded-full bg-scholar-plum/70 border border-scholar-gold/20 text-[11px] text-scholar-muted">
+                    Lectura activa
+                </span>
+                <div class="hidden sm:block w-44 h-1.5 bg-scholar-plum rounded-full overflow-hidden">
+                    <div id="readerBottomProgressBar" class="h-full bg-scholar-gold transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <span id="readerBottomPct" class="text-xs sm:text-[11px] font-semibold text-scholar-gold">0%</span>
+            </div>
+
+            <button onclick="readerNext()" class="w-10 h-9 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 rounded-xl bg-scholar-sienna hover:bg-scholar-siennaHover border border-scholar-gold/30 text-scholar-paper font-medium text-xs flex items-center justify-center gap-1 transition" aria-label="Siguiente">
+                <span class="hidden sm:inline">Siguiente</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-scholar-goldLight"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: ÍNDICE DE CAPÍTULOS                                            -->
+    <!-- ===================================================================== -->
+    <div id="chaptersModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-scholar-plum w-full max-w-md max-h-[80vh] rounded-3xl border border-scholar-gold/30 shadow-scholar overflow-hidden flex flex-col animate-modal">
+            <div class="px-6 py-4 border-b border-scholar-gold/20 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="list" class="w-4 h-4 text-scholar-gold"></i>
+                    <h3 class="font-display font-bold text-xl text-scholar-paper">Capítulos</h3>
+                </div>
+                <button onclick="closeModal('chaptersModal')" class="p-1.5 rounded-xl hover:bg-scholar-navy text-scholar-muted hover:text-scholar-paper transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="chaptersListContainer" class="p-3 overflow-y-auto space-y-1 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: SEPARADOR VIRTUAL (3 OPCIONES ILUSTRADAS)                      -->
+    <!-- ===================================================================== -->
+    <div id="bookmarkModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-scholar-plum w-full max-w-lg rounded-3xl border border-scholar-gold/30 shadow-scholar overflow-hidden animate-modal">
+            <div class="px-6 py-4 border-b border-scholar-gold/20 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="bookmark" class="w-4 h-4 text-scholar-gold"></i>
+                    <h3 class="font-display font-bold text-xl text-scholar-paper">Separador Virtual</h3>
+                </div>
+                <button onclick="closeModal('bookmarkModal')" class="p-1.5 rounded-xl hover:bg-scholar-navy text-scholar-muted hover:text-scholar-paper transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <p class="text-xs text-scholar-muted">Elige el diseño de tu separador para recordar visualmente en qué página te quedaste.</p>
+
+                <!-- 3 Opciones de Separador -->
+                <div class="grid grid-cols-3 gap-3">
+                    <button type="button" onclick="selectBookmarkStyle('quilt')" id="bmChoice_quilt"
+                        class="p-3 rounded-2xl border border-scholar-gold bg-scholar-navy flex flex-col items-center gap-2.5 transition">
+                        <div class="h-28 w-12 flex items-center justify-center" id="bmPreview_quilt"></div>
+                        <span class="text-[11px] font-semibold text-scholar-paper text-center">Gatito en cobija</span>
+                    </button>
+
+                    <button type="button" onclick="selectBookmarkStyle('ufo')" id="bmChoice_ufo"
+                        class="p-3 rounded-2xl border border-scholar-gold/20 bg-scholar-navy/60 hover:bg-scholar-navy flex flex-col items-center gap-2.5 transition">
+                        <div class="h-28 w-12 flex items-center justify-center" id="bmPreview_ufo"></div>
+                        <span class="text-[11px] font-semibold text-scholar-paper text-center">Gatito OVNI</span>
+                    </button>
+
+                    <button type="button" onclick="selectBookmarkStyle('longcat')" id="bmChoice_longcat"
+                        class="p-3 rounded-2xl border border-scholar-gold/20 bg-scholar-navy/60 hover:bg-scholar-navy flex flex-col items-center gap-2.5 transition">
+                        <div class="h-28 w-12 flex items-center justify-center" id="bmPreview_longcat"></div>
+                        <span class="text-[11px] font-semibold text-scholar-paper text-center">Gatito largo</span>
+                    </button>
+                </div>
+
+                <!-- Acciones de Separador cuando hay un libro abierto -->
+                <div id="bookmarkBookActions" class="hidden pt-3 border-t border-scholar-gold/20 flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="removeCurrentBookBookmark()" id="removeBookmarkBtn"
+                        class="px-3.5 py-2 rounded-xl bg-scholar-navy hover:bg-scholar-navyDeep border border-scholar-gold/25 text-xs text-scholar-muted hover:text-scholar-paper transition">
+                        Quitar separador
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="jumpToSavedBookmark()" id="jumpBookmarkBtn"
+                            class="hidden px-3.5 py-2 rounded-xl bg-scholar-navy hover:bg-scholar-navyDeep border border-scholar-gold/30 text-xs font-medium text-scholar-gold transition">
+                            Ir a marca guardada
+                        </button>
+                        <button type="button" onclick="placeBookmarkHere()"
+                            class="px-4 py-2 rounded-xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/35 transition">
+                            Marcar esta página
+                        </button>
+                    </div>
+                </div>
+
+                <div id="bookmarkGlobalActions" class="flex justify-end pt-2">
+                    <button type="button" onclick="closeModal('bookmarkModal')" class="px-5 py-2 rounded-xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/30">
+                        Listo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: CONFIGURACIÓN SUPABASE (SOLO LINK Y KEY)                       -->
+    <!-- ===================================================================== -->
+    <div id="supabaseModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-scholar-plum w-full max-w-md rounded-3xl border border-scholar-gold/30 shadow-scholar overflow-hidden animate-modal">
+            <div class="px-6 py-4 border-b border-scholar-gold/20 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="database" class="w-4 h-4 text-scholar-gold"></i>
+                    <h3 class="font-display font-bold text-xl text-scholar-paper">Conexión Supabase</h3>
+                </div>
+                <button onclick="closeModal('supabaseModal')" class="p-1.5 rounded-xl hover:bg-scholar-navy text-scholar-muted hover:text-scholar-paper">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <p class="text-xs text-scholar-muted leading-relaxed">
+                    Ingresa el link y la llave pública de tu proyecto Supabase para sincronizar la Biblioteca Global, contraseñas y lecturas entre dispositivos.
+                </p>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-scholar-gold mb-1.5">Project URL</label>
+                    <input type="url" id="sbUrlInput" placeholder="https://tu-proyecto.supabase.co"
+                        class="scholar-control w-full px-3.5 py-2.5 rounded-xl text-xs font-mono focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-scholar-gold mb-1.5">Anon Public Key</label>
+                    <input type="text" id="sbKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                        class="scholar-control w-full px-3.5 py-2.5 rounded-xl text-xs font-mono focus:outline-none">
+                </div>
+
+                <div class="flex items-center justify-between pt-3 border-t border-scholar-gold/20">
+                    <button type="button" onclick="disconnectSupabase()" class="text-xs font-medium text-scholar-goldLight hover:underline">Desconectar</button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeModal('supabaseModal')" class="px-4 py-2 rounded-xl text-xs font-medium text-scholar-muted hover:text-scholar-paper">Cancelar</button>
+                        <button type="button" onclick="connectSupabase()" class="px-5 py-2 rounded-xl bg-scholar-sienna hover:bg-scholar-siennaHover text-scholar-paper font-semibold text-xs border border-scholar-gold/30 transition">
+                            Conectar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificación Toast -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- LÓGICA DE APLICACIÓN                                                  -->
+    <!-- ===================================================================== -->
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // ==================== ICONO PIXEL-ART ESTILO STARDEW VALLEY ====================
+        const PIXEL_CAT_BOOK_GRID = [
+            "........................",
+            "........................",
+            ".....B.........B........",
+            "....BKB.......BKB.......",
+            "...BKPKB.....BKPKB......",
+            "...BKKKKBBBBBBKKKB......",
+            "..BKKKKKKKKKKKKKKKB.....",
+            ".WWBKKGKKKKKKGKKKKB.....",
+            "WW.BKKKKKKKKKKKKKKBBBB..",
+            ".WWBKKKKKKMKKKKKKKBBBB..",
+            "WW.BKKKKKKKKKKKKKKBPPPB.",
+            "...BBBBBBBBBBBBBBBBPPPBB",
+            "...BCCCCCCCCCCCCCCBPPPB.",
+            "....BCCCCCCCCCCCCCBPPB..",
+            "....BCCCCCCCCCCCCCBKKB..",
+            ".....BCCCCCCCCCCCCBKKB..",
+            "......BBBBBBBBBBBBBKKB..",
+            "..................BKKB..",
+            "..................BKKB..",
+            ".................BKKB...",
+            ".................BBB....",
+            "........................",
+            "........................",
+            "........................"
+        ];
+
+        const PIXEL_CAT_PALETTE = {
+            B: '#16131C',
+            K: '#2A2433',
+            P: '#8C5544',
+            G: '#B89A6A',
+            M: '#E4D8C5',
+            W: '#E4D8C5',
+            C: '#E4D8C5'
+        };
+
+        function buildPixelArtSvg(withBg = false) {
+            let rects = '';
+            if (withBg) {
+                rects += `<rect width="24" height="24" rx="5" fill="#202B39"/>`;
+                rects += `<rect x="0.5" y="0.5" width="23" height="23" rx="4.5" fill="none" stroke="#B89A6A" stroke-opacity="0.45" stroke-width="0.6"/>`;
+            }
+            for (let y = 0; y < 24; y++) {
+                const row = PIXEL_CAT_BOOK_GRID[y];
+                for (let x = 0; x < 24; x++) {
+                    const ch = row[x];
+                    if (ch && ch !== '.' && PIXEL_CAT_PALETTE[ch]) {
+                        rects += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${PIXEL_CAT_PALETTE[ch]}"/>`;
+                    }
+                }
+            }
+            return `<svg viewBox="0 0 24 24" shape-rendering="crispEdges" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
+        }
+
+        function initWebAppPixelIcons() {
+            const authLogo = document.getElementById('authPixelLogo');
+            const headerLogo = document.getElementById('headerPixelLogo');
+            if (authLogo) authLogo.innerHTML = buildPixelArtSvg(false);
+            if (headerLogo) headerLogo.innerHTML = buildPixelArtSvg(false);
+
+            try {
+                const size = 512;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = false;
+
+                ctx.fillStyle = '#202B39';
+                ctx.fillRect(0, 0, size, size);
+
+                ctx.fillStyle = '#B89A6A';
+                ctx.fillRect(52, 56, 12, 12);
+                ctx.fillRect(46, 62, 24, 4);
+                ctx.fillRect(56, 50, 4, 24);
+
+                ctx.fillRect(436, 74, 10, 10);
+                ctx.fillRect(432, 78, 18, 3);
+                ctx.fillRect(439, 71, 3, 18);
+
+                const pixelSize = 18;
+                const offsetX = Math.floor((size - 24 * pixelSize) / 2);
+                const offsetY = Math.floor((size - 24 * pixelSize) / 2) + 12;
+
+                for (let y = 0; y < 24; y++) {
+                    const row = PIXEL_CAT_BOOK_GRID[y];
+                    for (let x = 0; x < 24; x++) {
+                        const ch = row[x];
+                        if (ch && ch !== '.' && PIXEL_CAT_PALETTE[ch]) {
+                            ctx.fillStyle = PIXEL_CAT_PALETTE[ch];
+                            ctx.fillRect(
+                                offsetX + x * pixelSize,
+                                offsetY + y * pixelSize,
+                                pixelSize,
+                                pixelSize
+                            );
+                        }
+                    }
+                }
+
+                const pngDataUrl = canvas.toDataURL('image/png');
+                const favLink = document.getElementById('dynamicFavicon');
+                const appleLink = document.getElementById('dynamicAppleIcon');
+                if (favLink) favLink.href = pngDataUrl;
+                if (appleLink) appleLink.href = pngDataUrl;
+
+                const manifestObj = {
+                    name: 'NookLibrary',
+                    short_name: 'NookLibrary',
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#202B39',
+                    theme_color: '#202B39',
+                    icons: [
+                        {
+                            src: pngDataUrl,
+                            sizes: '512x512',
+                            type: 'image/png',
+                            purpose: 'any maskable'
+                        }
+                    ]
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestLink = document.getElementById('dynamicManifest');
+                if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+            } catch (e) {
+                console.warn('No se pudo generar el ícono dinámico:', e);
+            }
+        }
+
+        // ==================== SEPARADORES VIRTUALES SVG ====================
+        const BOOKMARK_SVGS = {
+            quilt: `
+                <svg viewBox="0 0 80 185" class="w-full h-auto" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="6" y="4" width="68" height="44" rx="10" fill="#F6F1E7" stroke="#231F20" stroke-width="3"/>
+                    <path d="M23 36 V18 L31 25 C36 23 44 23 49 25 L57 18 V36" fill="#FFFFFF" stroke="#231F20" stroke-width="2.5" stroke-linejoin="round"/>
+                    <path d="M29 31 Q32 28 35 31" stroke="#231F20" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M45 31 Q48 28 51 31" stroke="#231F20" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M37 35 Q40 38 43 35" stroke="#231F20" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="16" y1="29" x2="22" y2="28" stroke="#231F20" stroke-width="1.6" stroke-linecap="round"/>
+                    <line x1="16" y1="34" x2="22" y2="34" stroke="#231F20" stroke-width="1.6" stroke-linecap="round"/>
+                    <line x1="58" y1="28" x2="64" y2="29" stroke="#231F20" stroke-width="1.6" stroke-linecap="round"/>
+                    <line x1="58" y1="34" x2="64" y2="34" stroke="#231F20" stroke-width="1.6" stroke-linecap="round"/>
+                    <rect x="6" y="38" width="68" height="14" rx="6" fill="#FFFFFF" stroke="#231F20" stroke-width="3"/>
+                    <g stroke="#231F20" stroke-width="2.4">
+                        <rect x="8" y="52" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="24" y="52" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="40" y="52" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="56" y="52" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="8" y="72" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="24" y="72" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="40" y="72" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="56" y="72" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="8" y="92" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="24" y="92" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="40" y="92" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="56" y="92" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="8" y="112" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="24" y="112" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="40" y="112" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="56" y="112" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="8" y="132" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="24" y="132" width="16" height="20" fill="#F5F5F5"/>
+                        <rect x="40" y="132" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="56" y="132" width="16" height="20" fill="#F5F5F5"/>
+                        <path d="M8 152 H24 V172 C14 172 8 166 8 158 Z" fill="#F5F5F5"/>
+                        <rect x="24" y="152" width="16" height="20" fill="#8D8D8D"/>
+                        <rect x="40" y="152" width="16" height="20" fill="#F5F5F5"/>
+                        <path d="M56 152 H72 V158 C72 166 66 172 56 172 Z" fill="#8D8D8D"/>
+                    </g>
+                </svg>
+            `,
+            ufo: `
+                <svg viewBox="0 0 84 190" class="w-full h-auto" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="ufoBeamGrad" x1="42" y1="45" x2="42" y2="180" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#9EB8E8" stop-opacity="0.82"/>
+                            <stop offset="100%" stop-color="#DCE7F9" stop-opacity="0.92"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M27 46 L14 174 Q42 183 70 174 L57 46 Z" fill="url(#ufoBeamGrad)" stroke="#1D327A" stroke-width="3" stroke-linejoin="round"/>
+                    <path d="M26 34 C26 17 58 17 58 34 Z" fill="#DCE8FA" stroke="#1D327A" stroke-width="3"/>
+                    <path d="M33 34 V24 L38 28 C41 27 43 27 46 28 L51 24 V34" fill="#FFFFFF" stroke="#1D327A" stroke-width="2" stroke-linejoin="round"/>
+                    <circle cx="38" cy="31" r="1.3" fill="#1D327A"/>
+                    <circle cx="46" cy="31" r="1.3" fill="#1D327A"/>
+                    <ellipse cx="42" cy="38" rx="34" ry="9" fill="#8FA8DE" stroke="#1D327A" stroke-width="3"/>
+                    <ellipse cx="42" cy="44" rx="18" ry="4.5" fill="#B6C8EE" stroke="#1D327A" stroke-width="2.5"/>
+                    <g fill="#AFC4EE" stroke="#1D327A" stroke-width="2" stroke-linejoin="round">
+                        <polygon points="42,58 44,63 49,63 45,66 47,71 42,68 37,71 39,66 35,63 40,63"/>
+                        <polygon points="31,82 33,87 38,87 34,90 36,95 31,92 26,95 28,90 24,87 29,87"/>
+                        <polygon points="52,96 54,101 59,101 55,104 57,109 52,106 47,109 49,104 45,101 50,101"/>
+                        <polygon points="33,118 35,123 40,123 36,126 38,131 33,128 28,131 30,126 26,123 31,123"/>
+                        <polygon points="53,138 55,143 60,143 56,146 58,151 53,148 48,151 50,146 46,143 51,143"/>
+                        <polygon points="29,154 31,159 36,159 32,162 34,167 29,164 24,167 26,162 22,159 27,159"/>
+                    </g>
+                    <g stroke="#1D327A" stroke-width="2" stroke-linecap="round">
+                        <line x1="40" y1="73" x2="35" y2="80"/>
+                        <line x1="45" y1="73" x2="50" y2="92"/>
+                        <line x1="34" y1="97" x2="46" y2="103"/>
+                        <line x1="35" y1="133" x2="47" y2="140"/>
+                        <line x1="48" y1="152" x2="36" y2="158"/>
+                    </g>
+                </svg>
+            `,
+            longcat: `
+                <svg viewBox="0 0 84 195" class="w-full h-auto" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M22 6 V22 C22 25 27 25 27 22 V14" fill="#FFFFFF" stroke="#18181B" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M57 14 V22 C57 25 62 25 62 22 V6" fill="#FFFFFF" stroke="#18181B" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M24 148 V166 C24 174 36 174 36 166 V148" fill="#FFFFFF" stroke="#18181B" stroke-width="3"/>
+                    <path d="M48 148 V166 C48 174 60 174 60 166 V148" fill="#FFFFFF" stroke="#18181B" stroke-width="3"/>
+                    <path d="M38 148 V184 C38 190 46 190 46 184 V148" fill="#FFFFFF" stroke="#18181B" stroke-width="3"/>
+                    <path d="M20 44 L20 18 L32 28 C38 26 46 26 52 28 L64 18 L64 44 L64 144 C64 152 54 154 48 148 H36 C30 154 20 152 20 144 Z" fill="#FFFFFF" stroke="#18181B" stroke-width="3.2" stroke-linejoin="round"/>
+                    <circle cx="32" cy="40" r="6.5" fill="#18181B"/>
+                    <circle cx="30.5" cy="38" r="2" fill="#FFFFFF"/>
+                    <circle cx="52" cy="40" r="6.5" fill="#18181B"/>
+                    <circle cx="50.5" cy="38" r="2" fill="#FFFFFF"/>
+                    <path d="M38 46 Q40 49 42 46 Q44 49 46 46" stroke="#18181B" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M36 56 Q31 53 31 58 Q31 62 36 60" stroke="#18181B" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M48 56 Q53 53 53 58 Q53 62 48 60" stroke="#18181B" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="30" cy="164" r="2.2" fill="#18181B"/>
+                    <circle cx="27" cy="159" r="1.1" fill="#18181B"/>
+                    <circle cx="30" cy="158" r="1.1" fill="#18181B"/>
+                    <circle cx="33" cy="159" r="1.1" fill="#18181B"/>
+                    <circle cx="54" cy="164" r="2.2" fill="#18181B"/>
+                    <circle cx="51" cy="159" r="1.1" fill="#18181B"/>
+                    <circle cx="54" cy="158" r="1.1" fill="#18181B"/>
+                    <circle cx="57" cy="159" r="1.1" fill="#18181B"/>
+                </svg>
+            `
+        };
+
+        const DEFAULT_PROFILES = {
+            Chocorrol: { id: 'Chocorrol', display_name: 'Chocorrol', password_hash: '1234', initial: 'C' },
+            Pastelito: { id: 'Pastelito', display_name: 'Pastelito', password_hash: '1234', initial: 'P' }
+        };
+
+        const state = {
+            selectedLoginProfile: 'Chocorrol',
+            currentUser: null,
+            libraryView: 'MY_READS', // 'MY_READS' | 'GLOBAL'
+            profiles: JSON.parse(JSON.stringify(DEFAULT_PROFILES)),
+            books: [],
+            progressMap: {},
+            bookmarksMap: {},
+            bookmarkStyle: localStorage.getItem('nooklib_bookmark_style') || 'quilt',
+            bookmarkCollapsed: false,
+            colorTheme: localStorage.getItem('nooklib_color_theme') || 'dark',
+            showProgressBars: localStorage.getItem('nooklib_show_progress') !== 'false',
+            supabase: null,
+            isCloudMode: false,
+            activeBook: null,
+            readerType: null,
+            epubBook: null,
+            epubRendition: null,
+            pdfDoc: null,
+            pdfPageNum: 1,
+            pdfScale: 1.25,
+            readerFontSize: 105,
+            readerTheme: 'sepia',
+            chapters: [],
+            pendingFile: null,
+            pendingCoverDataUrl: null
+        };
+
+        function generateScholarCover(title, author, variant = 0) {
+            const palettes = [
+                { bg: '#4B3548', accent: '#B89A6A', text: '#E4D8C5' },
+                { bg: '#202B39', accent: '#B89A6A', text: '#E4D8C5' },
+                { bg: '#8C5544', accent: '#E4D8C5', text: '#E4D8C5' },
+                { bg: '#2E2638', accent: '#CDB285', text: '#E4D8C5' }
+            ];
+            const p = palettes[variant % palettes.length];
+            const safeTitle = (title || 'Sin Título').slice(0, 34);
+            const safeAuthor = (author || 'Autor').slice(0, 26);
+            const svg = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+                    <rect width="400" height="600" fill="${p.bg}"/>
+                    <rect x="24" y="24" width="352" height="552" rx="14" fill="none" stroke="${p.accent}" stroke-width="1.5" stroke-opacity="0.55"/>
+                    <path d="M200 72 L205 87 L220 92 L205 97 L200 112 L195 97 L180 92 L195 87 Z" fill="${p.accent}"/>
+                    <foreignObject x="44" y="150" width="312" height="230">
+                        <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: Georgia, serif; color: ${p.text}; font-size: 32px; font-weight: 700; text-align: center; line-height: 1.25; word-wrap: break-word;">
+                            ${safeTitle}
+                        </div>
+                    </foreignObject>
+                    <line x1="145" y1="435" x2="255" y2="435" stroke="${p.accent}" stroke-width="1.5" stroke-opacity="0.7"/>
+                    <text x="200" y="476" fill="${p.accent}" font-family="sans-serif" font-size="16" font-weight="600" text-anchor="middle" letter-spacing="1.5">${safeAuthor.toUpperCase()}</text>
+                </svg>
+            `;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        const DEMO_BOOKS = [
+            {
+                id: 'demo-global-1',
+                title: 'Crónicas de Medianoche',
+                author: 'Archivo Nocturno',
+                format: 'TXT',
+                uploaded_by: 'Chocorrol',
+                cover_url: generateScholarCover('Crónicas de Medianoche', 'Archivo Nocturno', 0),
+                sample_text: `I. Cartografía de medianoche\n\nCuando la luna menguante se asoma tras los ventanales altos, las constelaciones revelan rutas antiguas para quienes saben leer la luz.\n\nEn el estante superior de la biblioteca descansan los volúmenes encuadernados en ciruela y oro envejecido.\n\nII. El reloj de tinta\n\nCada página conserva la memoria de quien la abrió antes. Un separador bien colocado es una promesa de regreso.`,
+                created_at: new Date().toISOString()
+            },
+            {
+                id: 'demo-global-2',
+                title: 'El Jardín de las Estrellas',
+                author: 'S. Valdés',
+                format: 'TXT',
+                uploaded_by: 'Chocorrol',
+                cover_url: generateScholarCover('El Jardín de las Estrellas', 'S. Valdés', 1),
+                sample_text: `Capítulo 1\n\nLas semillas de luz solo germinan cuando el cielo se tiñe de azul tinta y el silencio envuelve los pasillos de piedra.`,
+                created_at: new Date(Date.now() - 86400000).toISOString()
+            },
+            {
+                id: 'demo-global-3',
+                title: 'Botánica de los Sueños',
+                author: 'C. Mendoza',
+                format: 'TXT',
+                uploaded_by: 'Pastelito',
+                cover_url: generateScholarCover('Botánica de los Sueños', 'C. Mendoza', 2),
+                sample_text: `Prólogo\n\nExisten flores que únicamente abren sus pétalos junto a una taza de té caliente y un libro abierto a mitad de la noche.`,
+                created_at: new Date().toISOString()
+            }
+        ];
+
+        // ==================== INICIALIZACIÓN ====================
+        window.onload = async function () {
+            initWebAppPixelIcons();
+            lucide.createIcons();
+            applyColorTheme(state.colorTheme, false);
+            renderBookmarkModalPreviews();
+
+            const savedProfiles = localStorage.getItem('nooklib_profiles');
+            if (savedProfiles) {
+                try { state.profiles = { ...DEFAULT_PROFILES, ...JSON.parse(savedProfiles) }; } catch (e) {}
+            }
+
+            const savedProgress = localStorage.getItem('nooklib_progress');
+            if (savedProgress) {
+                try { state.progressMap = JSON.parse(savedProgress); } catch (e) {}
+            }
+
+            const savedBookmarks = localStorage.getItem('nooklib_bookmarks');
+            if (savedBookmarks) {
+                try { state.bookmarksMap = JSON.parse(savedBookmarks); } catch (e) {}
+            }
+
+            const savedUrl = localStorage.getItem('nooklib_sb_url');
+            const savedKey = localStorage.getItem('nooklib_sb_key');
+            if (savedUrl && savedKey) {
+                document.getElementById('sbUrlInput').value = savedUrl;
+                document.getElementById('sbKeyInput').value = savedKey;
+                await initSupabaseClient(savedUrl, savedKey, true);
+            } else {
+                loadLocalDemoData();
+            }
+
+            const activeSessionId = localStorage.getItem('nooklib_session_user');
+            if (activeSessionId && state.profiles[activeSessionId]) {
+                state.currentUser = state.profiles[activeSessionId];
+                enterApp();
+            } else {
+                selectLoginProfile(state.selectedLoginProfile);
+            }
+
+            document.addEventListener('click', (e) => {
+                const wrapper = document.getElementById('mainMenuWrapper');
+                const dropdown = document.getElementById('mainMenuDropdown');
+                if (wrapper && dropdown && !wrapper.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                if (state.readerType === 'epub' && state.epubRendition) {
+                    resizeEpubRendition();
+                }
+            });
+        };
+
+        // ==================== TEMA CLARO / OSCURO ====================
+        function applyColorTheme(theme, persist = true) {
+            state.colorTheme = theme;
+            const html = document.documentElement;
+            if (theme === 'light') {
+                html.classList.add('theme-light');
+            } else {
+                html.classList.remove('theme-light');
+            }
+            if (persist) localStorage.setItem('nooklib_color_theme', theme);
+
+            const label = document.getElementById('themeToggleLabel');
+            const badge = document.getElementById('themeBadgePill');
+            if (label && badge) {
+                if (theme === 'light') {
+                    label.textContent = 'Modo Oscuro';
+                    badge.textContent = 'Claro';
+                } else {
+                    label.textContent = 'Modo Claro';
+                    badge.textContent = 'Oscuro';
+                }
+            }
+        }
+
+        function toggleColorTheme() {
+            const next = state.colorTheme === 'dark' ? 'light' : 'dark';
+            applyColorTheme(next, true);
+            showToast(next === 'light' ? 'Modo Claro activado' : 'Modo Oscuro Midnight Scholar activado');
+        }
+
+        // ==================== MENÚ DESPLEGABLE PRINCIPAL ====================
+        function toggleMainMenu() {
+            document.getElementById('mainMenuDropdown').classList.toggle('hidden');
+        }
+
+        function closeMainMenu() {
+            document.getElementById('mainMenuDropdown').classList.add('hidden');
+        }
+
+        function updateProgressToggleUI() {
+            const pill = document.getElementById('progressTogglePill');
+            const dot = document.getElementById('progressToggleDot');
+            if (!pill || !dot) return;
+            if (state.showProgressBars) {
+                pill.classList.remove('bg-scholar-navy');
+                pill.classList.add('bg-scholar-sienna');
+                dot.classList.add('translate-x-4');
+            } else {
+                pill.classList.remove('bg-scholar-sienna');
+                pill.classList.add('bg-scholar-navy');
+                dot.classList.remove('translate-x-4');
+            }
+        }
+
+        function toggleProgressBars() {
+            state.showProgressBars = !state.showProgressBars;
+            localStorage.setItem('nooklib_show_progress', state.showProgressBars);
+            updateProgressToggleUI();
+            renderBooks();
+            showToast(state.showProgressBars ? 'Barra de progreso activada' : 'Barra de progreso oculta');
+        }
+
+        // ==================== SEPARADOR VIRTUAL ====================
+        function renderBookmarkModalPreviews() {
+            ['quilt', 'ufo', 'longcat'].forEach(key => {
+                const container = document.getElementById(`bmPreview_${key}`);
+                if (container) container.innerHTML = BOOKMARK_SVGS[key];
+            });
+            updateBookmarkChoiceUI();
+        }
+
+        function updateBookmarkChoiceUI() {
+            ['quilt', 'ufo', 'longcat'].forEach(key => {
+                const btn = document.getElementById(`bmChoice_${key}`);
+                if (!btn) return;
+                if (state.bookmarkStyle === key) {
+                    btn.className = 'p-3 rounded-2xl border border-scholar-gold bg-scholar-navy flex flex-col items-center gap-2.5 transition shadow-card';
+                } else {
+                    btn.className = 'p-3 rounded-2xl border border-scholar-gold/20 bg-scholar-navy/60 hover:bg-scholar-navy flex flex-col items-center gap-2.5 transition';
+                }
+            });
+
+            const styleNames = { quilt: 'Cobija', ufo: 'OVNI', longcat: 'Gatito largo' };
+            const label = document.getElementById('menuBookmarkStyleLabel');
+            if (label) label.textContent = styleNames[state.bookmarkStyle] || 'Cobija';
+        }
+
+        function selectBookmarkStyle(styleKey) {
+            state.bookmarkStyle = styleKey;
+            localStorage.setItem('nooklib_bookmark_style', styleKey);
+            updateBookmarkChoiceUI();
+            renderVirtualBookmarkInReader();
+        }
+
+        function openBookmarkModal() {
+            updateBookmarkChoiceUI();
+            const bookActions = document.getElementById('bookmarkBookActions');
+            const globalActions = document.getElementById('bookmarkGlobalActions');
+            const jumpBtn = document.getElementById('jumpBookmarkBtn');
+            const removeBtn = document.getElementById('removeBookmarkBtn');
+
+            if (state.activeBook && state.currentUser) {
+                bookActions.classList.remove('hidden');
+                globalActions.classList.add('hidden');
+                const key = `${state.currentUser.id}_${state.activeBook.id}`;
+                const existing = state.bookmarksMap[key];
+                if (existing) {
+                    jumpBtn.classList.remove('hidden');
+                    removeBtn.classList.remove('hidden');
+                } else {
+                    jumpBtn.classList.add('hidden');
+                    removeBtn.classList.add('hidden');
+                }
+            } else {
+                bookActions.classList.add('hidden');
+                globalActions.classList.remove('hidden');
+            }
+            openModal('bookmarkModal');
+        }
+
+        function getCurrentReaderLocationData() {
+            if (!state.activeBook) return null;
+            const prog = state.progressMap[`${state.currentUser.id}_${state.activeBook.id}`] || { progress_percent: 0, location: null };
+            if (state.readerType === 'epub' && state.epubRendition) {
+                const loc = state.epubRendition.currentLocation();
+                return {
+                    location: loc?.start?.cfi || prog.location,
+                    percent: prog.progress_percent || 0
+                };
+            }
+            if (state.readerType === 'pdf') {
+                return {
+                    location: state.pdfPageNum,
+                    percent: prog.progress_percent || 0
+                };
+            }
+            const tv = document.getElementById('textViewer');
+            return {
+                location: tv ? tv.scrollTop : 0,
+                percent: prog.progress_percent || 0
+            };
+        }
+
+        function placeBookmarkHere() {
+            if (!state.activeBook || !state.currentUser) return;
+            const locData = getCurrentReaderLocationData();
+            const key = `${state.currentUser.id}_${state.activeBook.id}`;
+            state.bookmarksMap[key] = {
+                style: state.bookmarkStyle,
+                location: locData.location,
+                percent: locData.percent,
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('nooklib_bookmarks', JSON.stringify(state.bookmarksMap));
+            state.bookmarkCollapsed = false;
+            renderVirtualBookmarkInReader();
+            closeModal('bookmarkModal');
+            showToast(`Separador colocado (${locData.percent}%)`);
+        }
+
+        function removeCurrentBookBookmark(silent = false) {
+            if (!state.activeBook || !state.currentUser) return;
+            const key = `${state.currentUser.id}_${state.activeBook.id}`;
+            if (!state.bookmarksMap[key]) return;
+            delete state.bookmarksMap[key];
+            localStorage.setItem('nooklib_bookmarks', JSON.stringify(state.bookmarksMap));
+            renderVirtualBookmarkInReader();
+            if (!silent) {
+                closeModal('bookmarkModal');
+                showToast('Separador retirado');
+            }
+        }
+
+        function jumpToSavedBookmark() {
+            if (!state.activeBook || !state.currentUser) return;
+            const key = `${state.currentUser.id}_${state.activeBook.id}`;
+            const bm = state.bookmarksMap[key];
+            if (!bm) return;
+
+            if (state.readerType === 'epub' && state.epubRendition && bm.location) {
+                state.epubRendition.display(bm.location);
+            } else if (state.readerType === 'pdf' && bm.location) {
+                state.pdfPageNum = Math.min(Math.max(1, parseInt(bm.location, 10)), state.pdfDoc.numPages);
+                renderPdfPage(state.pdfPageNum);
+            } else if (state.readerType === 'txt') {
+                const tv = document.getElementById('textViewer');
+                if (typeof bm.location === 'number') {
+                    tv.scrollTop = bm.location;
+                } else {
+                    tv.scrollTop = (tv.scrollHeight - tv.clientHeight) * ((bm.percent || 0) / 100);
+                }
+                renderVirtualBookmarkInReader();
+            }
+            closeModal('bookmarkModal');
+        }
+
+        function toggleBookmarkCollapse() {
+            state.bookmarkCollapsed = !state.bookmarkCollapsed;
+            const overlay = document.getElementById('virtualBookmarkOverlay');
+            if (overlay) {
+                overlay.classList.toggle('bookmark-collapsed', state.bookmarkCollapsed);
+            }
+        }
+
+        function isCurrentPageAtBookmark(bm) {
+            if (!bm || !state.activeBook) return false;
+
+            if (state.readerType === 'epub' && state.epubRendition) {
+                const loc = state.epubRendition.currentLocation();
+                const currentCfi = loc?.start?.cfi;
+                if (!currentCfi || !bm.location) return false;
+                if (currentCfi === bm.location) return true;
+                try {
+                    if (typeof EpubCFI !== 'undefined' && loc?.end?.cfi) {
+                        const cfiHelper = new EpubCFI();
+                        return cfiHelper.compare(bm.location, currentCfi) >= 0 &&
+                               cfiHelper.compare(bm.location, loc.end.cfi) <= 0;
+                    }
+                } catch (e) {}
+                return false;
+            }
+
+            if (state.readerType === 'pdf') {
+                return Number(bm.location) === Number(state.pdfPageNum);
+            }
+
+            if (state.readerType === 'txt') {
+                const tv = document.getElementById('textViewer');
+                if (!tv || typeof bm.location !== 'number') return false;
+                return Math.abs(tv.scrollTop - bm.location) <= 80;
+            }
+
+            return false;
+        }
+
+        function hasMovedForwardPastBookmark(bm) {
+            if (!bm || !state.activeBook) return false;
+
+            if (state.readerType === 'epub' && state.epubRendition) {
+                const loc = state.epubRendition.currentLocation();
+                const currentCfi = loc?.start?.cfi;
+                if (!currentCfi || !bm.location) return false;
+                try {
+                    if (typeof EpubCFI !== 'undefined') {
+                        return new EpubCFI().compare(currentCfi, bm.location) > 0;
+                    }
+                } catch (e) {}
+                return false;
+            }
+
+            if (state.readerType === 'pdf') {
+                return Number(state.pdfPageNum) > Number(bm.location);
+            }
+
+            if (state.readerType === 'txt') {
+                const tv = document.getElementById('textViewer');
+                if (!tv || typeof bm.location !== 'number') return false;
+                return tv.scrollTop > bm.location + 80;
+            }
+
+            return false;
+        }
+
+        function renderVirtualBookmarkInReader() {
+            const overlay = document.getElementById('virtualBookmarkOverlay');
+            const visual = document.getElementById('virtualBookmarkVisual');
+            if (!overlay || !visual || !state.activeBook || !state.currentUser) return;
+
+            const key = `${state.currentUser.id}_${state.activeBook.id}`;
+            const bm = state.bookmarksMap[key];
+            if (!bm) {
+                overlay.classList.add('hidden');
+                return;
+            }
+
+            if (isCurrentPageAtBookmark(bm)) {
+                const chosenStyle = state.bookmarkStyle || bm.style || 'quilt';
+                visual.innerHTML = BOOKMARK_SVGS[chosenStyle] || BOOKMARK_SVGS.quilt;
+                overlay.classList.remove('hidden');
+                overlay.classList.toggle('bookmark-collapsed', state.bookmarkCollapsed);
+                return;
+            }
+
+            if (hasMovedForwardPastBookmark(bm)) {
+                delete state.bookmarksMap[key];
+                localStorage.setItem('nooklib_bookmarks', JSON.stringify(state.bookmarksMap));
+                overlay.classList.add('hidden');
+                return;
+            }
+
+            overlay.classList.add('hidden');
+        }
+
+        // ==================== INICIO DE SESIÓN Y PERFILES ====================
+        function selectLoginProfile(profileId) {
+            state.selectedLoginProfile = profileId;
+            document.getElementById('loginErrorMsg').classList.add('hidden');
+
+            ['Chocorrol', 'Pastelito'].forEach(id => {
+                const card = document.getElementById(`loginCard_${id}`);
+                if (!card) return;
+                if (id === profileId) {
+                    card.className = 'group p-4 rounded-2xl border border-scholar-gold bg-scholar-sienna text-left transition shadow-sm';
+                } else {
+                    card.className = 'group p-4 rounded-2xl border border-scholar-gold/20 bg-scholar-navy/70 hover:bg-scholar-navy text-left transition';
+                }
+            });
+        }
+
+        async function handleLoginSubmit(e) {
+            e.preventDefault();
+            const pwdInput = document.getElementById('loginPasswordInput');
+            const enteredPwd = pwdInput.value.trim();
+            const errorEl = document.getElementById('loginErrorMsg');
+            const btn = document.getElementById('loginSubmitBtn');
+
+            btn.disabled = true;
+
+            if (state.isCloudMode && state.supabase) {
+                try {
+                    const { data } = await state.supabase
+                        .from('profiles')
+                        .select('*')
+                        .eq('id', state.selectedLoginProfile)
+                        .maybeSingle();
+                    if (data) {
+                        state.profiles[data.id] = {
+                            ...state.profiles[data.id],
+                            password_hash: data.password_hash
+                        };
+                        localStorage.setItem('nooklib_profiles', JSON.stringify(state.profiles));
+                    }
+                } catch (err) {}
+            }
+
+            const targetProfile = state.profiles[state.selectedLoginProfile];
+            if (enteredPwd === targetProfile.password_hash) {
+                errorEl.classList.add('hidden');
+                pwdInput.value = '';
+                state.currentUser = targetProfile;
+                localStorage.setItem('nooklib_session_user', targetProfile.id);
+                enterApp();
+            } else {
+                errorEl.classList.remove('hidden');
+            }
+
+            btn.disabled = false;
+        }
+
+        function enterApp() {
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('appContainer').classList.remove('hidden');
+
+            const user = state.currentUser;
+            document.getElementById('headerUserSubtitle').textContent = `Perfil de ${user.display_name}`;
+
+            // Si el usuario aún no tiene libros abiertos, lo llevamos a Biblioteca Global; si ya tiene, a Mis Lecturas
+            const myStartedCount = state.books.filter(b => isBookInUserShelf(b.id)).length;
+            state.libraryView = myStartedCount > 0 ? 'MY_READS' : 'GLOBAL';
+
+            updateProgressToggleUI();
+            updateBookmarkChoiceUI();
+            switchLibraryView(state.libraryView);
+            lucide.createIcons();
+        }
+
+        function logoutUser() {
+            state.currentUser = null;
+            localStorage.removeItem('nooklib_session_user');
+            document.getElementById('appContainer').classList.add('hidden');
+            document.getElementById('authScreen').classList.remove('hidden');
+            selectLoginProfile(state.selectedLoginProfile);
+            lucide.createIcons();
+        }
+
+        function openProfileSettingsModal() {
+            const user = state.currentUser;
+            document.getElementById('profileModalAvatar').textContent = user.initial;
+            document.getElementById('profileModalName').textContent = user.display_name;
+            document.getElementById('currentPwdInput').value = '';
+            document.getElementById('newPwdInput').value = '';
+            document.getElementById('confirmPwdInput').value = '';
+            openModal('profileModal');
+        }
+
+        async function handlePasswordUpdate(e) {
+            e.preventDefault();
+            const currentPwd = document.getElementById('currentPwdInput').value.trim();
+            const newPwd = document.getElementById('newPwdInput').value.trim();
+            const confirmPwd = document.getElementById('confirmPwdInput').value.trim();
+
+            if (currentPwd !== state.currentUser.password_hash) {
+                showToast('La contraseña actual no coincide');
+                return;
+            }
+            if (newPwd !== confirmPwd) {
+                showToast('Las contraseñas nuevas no coinciden');
+                return;
+            }
+
+            const btn = document.getElementById('savePwdBtn');
+            btn.disabled = true;
+
+            state.currentUser.password_hash = newPwd;
+            state.profiles[state.currentUser.id].password_hash = newPwd;
+            localStorage.setItem('nooklib_profiles', JSON.stringify(state.profiles));
+
+            if (state.isCloudMode && state.supabase) {
+                try {
+                    const { error } = await state.supabase
+                        .from('profiles')
+                        .upsert({
+                            id: state.currentUser.id,
+                            display_name: state.currentUser.display_name,
+                            password_hash: newPwd,
+                            updated_at: new Date().toISOString()
+                        });
+                    if (error) throw error;
+                    showToast('Contraseña actualizada y sincronizada');
+                } catch (err) {
+                    showToast('Guardada localmente (error al sincronizar nube)');
+                }
+            } else {
+                showToast('Contraseña actualizada');
+            }
+
+            btn.disabled = false;
+            closeModal('profileModal');
+        }
+
+        // ==================== VISTA: MIS LECTURAS VS BIBLIOTECA GLOBAL ====================
+        function isBookInUserShelf(bookId) {
+            if (!state.currentUser) return false;
+            const key = `${state.currentUser.id}_${bookId}`;
+            return Boolean(state.progressMap[key] || state.bookmarksMap[key]);
+        }
+
+        function switchLibraryView(viewMode) {
+            state.libraryView = viewMode;
+            const tabMy = document.getElementById('tabMyReads');
+            const tabGlobal = document.getElementById('tabGlobalLibrary');
+            const titleEl = document.getElementById('librarySectionTitle');
+            const subEl = document.getElementById('librarySubtitle');
+
+            if (viewMode === 'MY_READS') {
+                tabMy.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-scholar-sienna text-scholar-paper border border-scholar-gold/35 shadow-sm transition flex items-center gap-2';
+                tabGlobal.className = 'px-4 py-2 rounded-xl text-xs font-medium text-scholar-muted hover:text-scholar-paper transition flex items-center gap-2';
+                titleEl.textContent = `Lecturas de ${state.currentUser.display_name}`;
+                subEl.textContent = 'Libros que has abierto o estás leyendo actualmente';
+            } else {
+                tabGlobal.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-scholar-sienna text-scholar-paper border border-scholar-gold/35 shadow-sm transition flex items-center gap-2';
+                tabMy.className = 'px-4 py-2 rounded-xl text-xs font-medium text-scholar-muted hover:text-scholar-paper transition flex items-center gap-2';
+                titleEl.textContent = 'Biblioteca Global';
+                subEl.textContent = 'Catálogo compartido entre Chocorrol y Pastelito';
+            }
+
+            renderBooks();
+            lucide.createIcons();
+        }
+
+        // ==================== GESTIÓN DE LIBROS ====================
+        function loadLocalDemoData() {
+            const savedBooks = localStorage.getItem('nooklib_books_meta');
+            state.books = savedBooks ? JSON.parse(savedBooks) : [...DEMO_BOOKS];
+            if (state.currentUser) renderBooks();
+        }
+
+        function renderBooks() {
+            if (!state.currentUser) return;
+            const grid = document.getElementById('booksGrid');
+            const empty = document.getElementById('emptyState');
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            // Actualizar contadores de las dos pestañas
+            const myReadsTotal = state.books.filter(b => isBookInUserShelf(b.id)).length;
+            const globalTotal = state.books.length;
+            const badgeMy = document.getElementById('badgeMyReadsCount');
+            const badgeGlobal = document.getElementById('badgeGlobalCount');
+            if (badgeMy) badgeMy.textContent = myReadsTotal;
+            if (badgeGlobal) badgeGlobal.textContent = globalTotal;
+
+            const filtered = state.books.filter(book => {
+                // En "Mis lecturas" solo mostramos los libros que este perfil ya abrió/empezó
+                if (state.libraryView === 'MY_READS' && !isBookInUserShelf(book.id)) {
+                    return false;
+                }
+
+                const matchesQuery = book.title.toLowerCase().includes(query) || book.author.toLowerCase().includes(query);
+                if (!matchesQuery) return false;
+
+                const prog = getBookProgress(book.id);
+                const started = isBookInUserShelf(book.id);
+                if (statusFilter === 'READING') return started && prog < 100;
+                if (statusFilter === 'UNREAD') return !started || prog === 0;
+                if (statusFilter === 'FINISHED') return prog >= 100;
+                return true;
+            });
+
+            if (state.libraryView === 'MY_READS') {
+                document.getElementById('librarySubtitle').textContent = `${filtered.length} ${filtered.length === 1 ? 'lectura personal' : 'lecturas personales'}`;
+            } else {
+                document.getElementById('librarySubtitle').textContent = `${filtered.length} ${filtered.length === 1 ? 'libro compartido' : 'libros compartidos'} en total`;
+            }
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                empty.classList.remove('hidden');
+
+                const emptyTitle = document.getElementById('emptyStateTitle');
+                const emptyDesc = document.getElementById('emptyStateDesc');
+                const exploreBtn = document.getElementById('emptyExploreGlobalBtn');
+                const addBtn = document.getElementById('emptyAddBookBtn');
+
+                if (state.libraryView === 'MY_READS') {
+                    emptyTitle.textContent = 'Aún no has abierto ningún libro';
+                    emptyDesc.textContent = 'Explora la Biblioteca Global para elegir un libro y empezar a leerlo con tu propio progreso.';
+                    exploreBtn.classList.remove('hidden');
+                    addBtn.classList.add('hidden');
+                } else {
+                    emptyTitle.textContent = 'La Biblioteca Global está vacía';
+                    emptyDesc.textContent = 'Sube un archivo EPUB, PDF o TXT para compartirlo entre Chocorrol y Pastelito.';
+                    exploreBtn.classList.add('hidden');
+                    addBtn.classList.remove('hidden');
+                }
+                return;
+            }
+
+            empty.classList.add('hidden');
+            grid.innerHTML = filtered.map(book => {
+                const prog = getBookProgress(book.id);
+                const started = isBookInUserShelf(book.id);
+                const cover = book.cover_url || generateScholarCover(book.title, book.author, 0);
+                const hasBookmark = Boolean(state.bookmarksMap[`${state.currentUser.id}_${book.id}`]);
+
+                // En Mis Lecturas muestra el progreso; en Biblioteca Global muestra quién lo subió o tu avance si ya lo empezaste
+                let bottomOverlayMarkup = '';
+                if (state.showProgressBars) {
+                    if (started) {
+                        bottomOverlayMarkup = `
+                            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent pt-5 pb-2 px-2.5">
+                                <div class="flex items-center justify-between text-[10px] font-semibold text-scholar-paper mb-1">
+                                    <span>${prog >= 100 ? 'Terminado' : 'Leyendo'}</span>
+                                    <span class="text-scholar-goldLight">${prog}%</span>
+                                </div>
+                                <div class="w-full h-1 bg-white/20 rounded-full overflow-hidden">
+                                    <div class="h-full bg-scholar-gold transition-all duration-300" style="width: ${prog}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    } else if (book.uploaded_by) {
+                        bottomOverlayMarkup = `
+                            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent pt-5 pb-2 px-2.5">
+                                <span class="text-[10px] font-medium text-scholar-paper/90 block truncate">Por ${escapeHtml(book.uploaded_by)}</span>
+                            </div>
+                        `;
+                    }
+                }
+
+                const bookmarkBadgeMarkup = hasBookmark
+                    ? `<div class="absolute top-0 right-2.5 w-3.5 h-5 bg-scholar-sienna border-x border-b border-scholar-gold/70 rounded-b-sm shadow-sm"></div>`
+                    : '';
+
+                return `
+                    <article onclick="openBookDetail('${book.id}')" class="book-card group cursor-pointer flex flex-col">
+                        <div class="book-cover-frame relative w-full aspect-[2/3] rounded-2xl overflow-hidden bg-scholar-plum shadow-book border border-scholar-gold/25">
+                            <img src="${cover}" alt="${escapeHtml(book.title)}" loading="lazy"
+                                onerror="this.src='${generateScholarCover(book.title, book.author, 1)}'"
+                                class="w-full h-full object-cover">
+                            <div class="absolute inset-0 book-spine-crease pointer-events-none"></div>
+                            ${bookmarkBadgeMarkup}
+                            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-scholar-navy/90 backdrop-blur-sm text-[9px] font-bold uppercase tracking-wider text-scholar-gold border border-scholar-gold/30">
+                                ${escapeHtml(book.format)}
+                            </span>
+                            ${bottomOverlayMarkup}
+                        </div>
+
+                        <div class="mt-2.5 px-0.5">
+                            <h3 class="font-display font-bold text-base text-scholar-paper leading-snug line-clamp-2 group-hover:text-scholar-gold transition">
+                                ${escapeHtml(book.title)}
+                            </h3>
+                            <p class="text-[11px] text-scholar-muted truncate mt-0.5">
+                                ${escapeHtml(book.author)}
+                            </p>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function getBookProgress(bookId) {
+            if (!state.currentUser) return 0;
+            const entry = state.progressMap[`${state.currentUser.id}_${bookId}`];
+            return entry ? entry.progress_percent : 0;
+        }
+
+        // ==================== SUBIDA Y AUTO-EXTRACCIÓN ====================
+        function openUploadModal() {
+            state.pendingFile = null;
+            state.pendingCoverDataUrl = null;
+            document.getElementById('uploadForm').reset();
+            document.getElementById('dropZoneTitle').textContent = 'Seleccionar archivo EPUB, PDF o TXT';
+            document.getElementById('dropZoneSubtitle').textContent = 'Disponible para ambos en la Biblioteca Global';
+            document.getElementById('previewCoverImg').classList.add('hidden');
+            document.getElementById('previewCoverPlaceholder').classList.remove('hidden');
+            openModal('uploadModal');
+        }
+
+        async function handleFileSelected(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            state.pendingFile = file;
+
+            const ext = (file.name.split('.').pop() || 'TXT').toUpperCase();
+            const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Libro sin título';
+            document.getElementById('dropZoneTitle').textContent = file.name;
+            document.getElementById('dropZoneSubtitle').textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB · ${ext}`;
+            document.getElementById('bookTitleInput').value = cleanName;
+            if (!document.getElementById('bookAuthorInput').value.trim()) {
+                document.getElementById('bookAuthorInput').value = 'Autor desconocido';
+            }
+
+            setPreviewCover(generateScholarCover(cleanName, 'Autor desconocido', state.books.length));
+
+            try {
+                if (ext === 'EPUB') {
+                    await extractEpubMetadata(file, cleanName);
+                } else if (ext === 'PDF') {
+                    await extractPdfMetadata(file, cleanName);
+                }
+            } catch (err) {
+                console.warn('Metadatos extraídos parcialmente:', err);
+            }
+        }
+
+        async function extractEpubMetadata(file, fallbackTitle) {
+            let tempBook = null;
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                tempBook = ePub(arrayBuffer);
+                await tempBook.ready;
+
+                const meta = await tempBook.loaded.metadata.catch(() => ({}));
+                const title = (meta?.title || '').trim() || fallbackTitle;
+                const author = (meta?.creator || '').trim() || 'Autor desconocido';
+
+                document.getElementById('bookTitleInput').value = title;
+                document.getElementById('bookAuthorInput').value = author;
+                setPreviewCover(generateScholarCover(title, author, state.books.length));
+
+                const coverUrl = await tempBook.coverUrl().catch(() => null);
+                if (coverUrl) {
+                    const resp = await fetch(coverUrl);
+                    const blob = await resp.blob();
+                    const dataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(blob);
+                    });
+                    if (dataUrl) setPreviewCover(dataUrl);
+                }
+            } finally {
+                if (tempBook && typeof tempBook.destroy === 'function') {
+                    try { tempBook.destroy(); } catch (e) {}
+                }
+            }
+        }
+
+        async function extractPdfMetadata(file, fallbackTitle) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const meta = await pdf.getMetadata().catch(() => null);
+            const title = (meta?.info?.Title || '').trim() || fallbackTitle;
+            const author = (meta?.info?.Author || '').trim() || 'Autor desconocido';
+
+            document.getElementById('bookTitleInput').value = title;
+            document.getElementById('bookAuthorInput').value = author;
+
+            const page = await pdf.getPage(1);
+            const viewport = page.getViewport({ scale: 0.7 });
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+            setPreviewCover(canvas.toDataURL('image/jpeg', 0.82));
+        }
+
+        function handleCustomCover(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => setPreviewCover(e.target.result);
+            reader.readAsDataURL(file);
+        }
+
+        function setPreviewCover(dataUrl) {
+            state.pendingCoverDataUrl = dataUrl;
+            const img = document.getElementById('previewCoverImg');
+            img.src = dataUrl;
+            img.classList.remove('hidden');
+            document.getElementById('previewCoverPlaceholder').classList.add('hidden');
+        }
+
+        async function handleBookUpload(event) {
+            event.preventDefault();
+            if (!state.currentUser) return;
+
+            const title = document.getElementById('bookTitleInput').value.trim() || 'Sin título';
+            const author = document.getElementById('bookAuthorInput').value.trim() || 'Autor desconocido';
+            const uploadedBy = state.currentUser.id;
+            const format = state.pendingFile ? (state.pendingFile.name.split('.').pop() || 'TXT').toUpperCase() : 'TXT';
+            const coverUrl = state.pendingCoverDataUrl || generateScholarCover(title, author, state.books.length);
+
+            const btn = document.getElementById('submitUploadBtn');
+            btn.disabled = true;
+
+            try {
+                if (state.isCloudMode && state.supabase && state.pendingFile) {
+                    const cleanFileName = `${Date.now()}_${state.pendingFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+                    const filePath = `global/${cleanFileName}`;
+                    const { error: uploadErr } = await state.supabase.storage
+                        .from('library-files')
+                        .upload(filePath, state.pendingFile);
+                    if (uploadErr) throw uploadErr;
+
+                    const { data: pubUrlData } = state.supabase.storage.from('library-files').getPublicUrl(filePath);
+                    const { data: inserted, error: dbErr } = await state.supabase
+                        .from('books')
+                        .insert([{
+                            title,
+                            author,
+                            category: 'General',
+                            format,
+                            uploaded_by: uploadedBy,
+                            file_url: pubUrlData.publicUrl,
+                            cover_url: coverUrl
+                        }])
+                        .select()
+                        .single();
+                    if (dbErr) throw dbErr;
+
+                    state.books.unshift(inserted);
+                    showToast('Libro añadido a Biblioteca Global');
+                } else {
+                    let sampleText = '';
+                    if (state.pendingFile && format === 'TXT') {
+                        sampleText = await state.pendingFile.text().catch(() => '');
+                    }
+
+                    const newBook = {
+                        id: 'local-' + Date.now(),
+                        title,
+                        author,
+                        format,
+                        uploaded_by: uploadedBy,
+                        cover_url: coverUrl,
+                        blob: state.pendingFile || null,
+                        sample_text: sampleText,
+                        created_at: new Date().toISOString()
+                    };
+                    state.books.unshift(newBook);
+
+                    const serializable = state.books.map(({ blob, cover_url, ...rest }) => ({
+                        ...rest,
+                        cover_url: cover_url && cover_url.length < 150000 ? cover_url : generateScholarCover(rest.title, rest.author, 0)
+                    }));
+                    try {
+                        localStorage.setItem('nooklib_books_meta', JSON.stringify(serializable));
+                    } catch (storageErr) {
+                        console.warn('Almacenamiento local lleno, conservando en sesión:', storageErr);
+                    }
+                    showToast('Libro añadido a Biblioteca Global');
+                }
+
+                closeModal('uploadModal');
+                switchLibraryView('GLOBAL');
+            } catch (err) {
+                showToast('Error al guardar: ' + (err?.message || 'Intenta de nuevo'));
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ==================== DETALLE, QUITAR DE MIS LECTURAS Y DESCARGA ====================
+        function openBookDetail(bookId) {
+            const book = state.books.find(b => b.id === bookId);
+            if (!book) return;
+            state.activeBook = book;
+
+            document.getElementById('detailCover').src = book.cover_url || generateScholarCover(book.title, book.author, 0);
+            document.getElementById('detailTitle').textContent = book.title;
+            document.getElementById('detailAuthor').textContent = book.author;
+            document.getElementById('detailFormat').textContent = book.format;
+            document.getElementById('detailUploader').textContent = `Subido por ${book.uploaded_by || 'NookLibrary'}`;
+            document.getElementById('detailProgressOwnerLabel').textContent = `Progreso de ${state.currentUser.display_name}`;
+
+            const prog = getBookProgress(book.id);
+            document.getElementById('detailProgressPct').textContent = `${prog}%`;
+            document.getElementById('detailProgressBar').style.width = `${prog}%`;
+
+            // Mostrar botón para quitar de "Mis lecturas" si ya está en su estante personal
+            const removeShelfBtn = document.getElementById('detailRemoveShelfBtn');
+            if (isBookInUserShelf(book.id)) {
+                removeShelfBtn.classList.remove('hidden');
+                removeShelfBtn.onclick = () => removeBookFromMyReads(book);
+            } else {
+                removeShelfBtn.classList.add('hidden');
+            }
+
+            document.getElementById('detailReadBtn').onclick = () => {
+                closeModal('bookDetailModal');
+                openReader(book);
+            };
+            document.getElementById('detailDownloadBtn').onclick = () => downloadBook(book);
+            document.getElementById('detailDeleteBtn').onclick = () => deleteBook(book);
+
+            openModal('bookDetailModal');
+            lucide.createIcons();
+        }
+
+        async function removeBookFromMyReads(book) {
+            if (!state.currentUser) return;
+            const key = `${state.currentUser.id}_${book.id}`;
+            delete state.progressMap[key];
+            delete state.bookmarksMap[key];
+            localStorage.setItem('nooklib_progress', JSON.stringify(state.progressMap));
+            localStorage.setItem('nooklib_bookmarks', JSON.stringify(state.bookmarksMap));
+
+            if (state.isCloudMode && state.supabase) {
+                try {
+                    await state.supabase
+                        .from('reading_progress')
+                        .delete()
+                        .eq('user_name', state.currentUser.id)
+                        .eq('book_id', book.id);
+                } catch (e) {}
+            }
+
+            closeModal('bookDetailModal');
+            renderBooks();
+            showToast('Quitado de tus lecturas (sigue en Biblioteca Global)');
+        }
+
+        function downloadBook(book) {
+            if (book.file_url) {
+                const a = document.createElement('a');
+                a.href = book.file_url;
+                a.download = `${book.title}.${book.format.toLowerCase()}`;
+                a.target = '_blank';
+                a.click();
+                return;
+            }
+            if (book.blob) {
+                const url = URL.createObjectURL(book.blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = book.blob.name;
+                a.click();
+                URL.revokeObjectURL(url);
+                return;
+            }
+            const blob = new Blob([book.sample_text || book.title], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${book.title}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        async function deleteBook(book) {
+            if (state.isCloudMode && state.supabase) {
+                await state.supabase.from('books').delete().eq('id', book.id);
+            }
+            state.books = state.books.filter(b => b.id !== book.id);
+            const serializable = state.books.map(({ blob, ...rest }) => rest);
+            try { localStorage.setItem('nooklib_books_meta', JSON.stringify(serializable)); } catch (e) {}
+            closeModal('bookDetailModal');
+            renderBooks();
+            showToast('Libro eliminado de Biblioteca Global');
+        }
+
+        // ==================== LECTOR INTEGRADO ====================
+        function toggleMobileReaderDrawer() {
+            const drawer = document.getElementById('mobileReaderDrawer');
+            if (drawer) drawer.classList.toggle('hidden');
+        }
+
+        function closeMobileReaderDrawer() {
+            const drawer = document.getElementById('mobileReaderDrawer');
+            if (drawer) drawer.classList.add('hidden');
+        }
+
+        function getExactViewerDimensions() {
+            const viewportEl = document.getElementById('readerViewport');
+            const rect = viewportEl.getBoundingClientRect();
+            const width = Math.max(280, Math.floor(rect.width));
+            const height = Math.max(320, Math.floor(rect.height));
+            return { width, height };
+        }
+
+        async function mountEpubRendition(cfiToDisplay) {
+            if (!state.epubBook) return;
+            if (state.epubRendition) {
+                try { state.epubRendition.destroy(); } catch (e) {}
+                state.epubRendition = null;
+            }
+            const viewerEl = document.getElementById('epubViewer');
+            viewerEl.innerHTML = '';
+
+            const { width, height } = getExactViewerDimensions();
+
+            state.epubRendition = state.epubBook.renderTo('epubViewer', {
+                width,
+                height,
+                flow: 'paginated',
+                manager: 'default',
+                spread: 'none',
+                minSpreadWidth: 99999
+            });
+
+            state.epubRendition.hooks.content.register((contents) => {
+                applyReaderThemeToContents(contents);
+            });
+
+            applyReaderTheme();
+
+            state.epubRendition.on('keydown', e => {
+                if (e.key === 'ArrowRight') readerNext();
+                if (e.key === 'ArrowLeft') readerPrev();
+                if (e.key === 'Escape') closeReader();
+            });
+
+            state.epubRendition.on('relocated', loc => {
+                const cfi = loc.start.cfi;
+                let pct = 0;
+                if (state.epubBook.locations && state.epubBook.locations.length() > 0) {
+                    pct = Math.min(100, Math.max(1, Math.round(state.epubBook.locations.percentageFromCfi(cfi) * 100)));
+                } else if (loc.start.displayed && loc.start.displayed.total > 0) {
+                    pct = Math.min(100, Math.max(1, Math.round((loc.start.displayed.page / loc.start.displayed.total) * 100)));
+                }
+                const pageInfo = loc.start.displayed ? `Página ${loc.start.displayed.page} de ${loc.start.displayed.total} · ` : '';
+                document.getElementById('readerLocationLabel').textContent = `${pageInfo}${pct}% completado`;
+                const pill = document.getElementById('readerChapterPill');
+                if (pill && loc.start.displayed) {
+                    pill.textContent = `Pág. ${loc.start.displayed.page} / ${loc.start.displayed.total}`;
+                }
+                updateReadingProgress(pct, cfi);
+                renderVirtualBookmarkInReader();
+            });
+
+            await state.epubRendition.display(cfiToDisplay || undefined);
+            setTimeout(() => {
+                if (state.epubRendition && typeof state.epubRendition.getContents === 'function') {
+                    (state.epubRendition.getContents() || []).forEach(c => applyReaderThemeToContents(c));
+                }
+            }, 60);
+        }
+
+        function resizeEpubRendition() {
+            if (!state.epubRendition) return;
+            const { width, height } = getExactViewerDimensions();
+            state.epubRendition.spread('none', 99999);
+            state.epubRendition.resize(width, height);
+        }
+
+        async function openReader(book) {
+            state.activeBook = book;
+            state.bookmarkCollapsed = false;
+            closeMobileReaderDrawer();
+            document.getElementById('readerBookTitle').textContent = book.title;
+            document.getElementById('readerOverlay').classList.remove('hidden');
+
+            document.getElementById('epubViewer').classList.add('hidden');
+            document.getElementById('pdfViewer').classList.add('hidden');
+            document.getElementById('textViewer').classList.add('hidden');
+            document.getElementById('readerFontControls').classList.add('hidden');
+            document.getElementById('readerZoomControls').classList.add('hidden');
+            state.chapters = [];
+            updateChaptersButtonsVisibility();
+
+            const fmt = book.format.toUpperCase();
+            const savedEntry = state.progressMap[`${state.currentUser.id}_${book.id}`];
+            const savedBookmark = state.bookmarksMap[`${state.currentUser.id}_${book.id}`];
+            const initialLocation = savedBookmark?.location ?? savedEntry?.location;
+
+            // Registrar automáticamente que este usuario ya abrió el libro para que aparezca en "Mis lecturas"
+            if (!savedEntry) {
+                updateReadingProgress(1, initialLocation || null);
+            }
+
+            try {
+                if (fmt === 'EPUB' && (book.blob || book.file_url)) {
+                    state.readerType = 'epub';
+                    document.getElementById('epubViewer').classList.remove('hidden');
+                    document.getElementById('readerFontControls').classList.remove('hidden');
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                    await initEpubReader(book, initialLocation);
+                } else if (fmt === 'PDF' && (book.blob || book.file_url)) {
+                    state.readerType = 'pdf';
+                    document.getElementById('pdfViewer').classList.remove('hidden');
+                    document.getElementById('readerZoomControls').classList.remove('hidden');
+                    await initPdfReader(book, initialLocation ? parseInt(initialLocation) : 1);
+                } else {
+                    state.readerType = 'txt';
+                    document.getElementById('textViewer').classList.remove('hidden');
+                    document.getElementById('readerFontControls').classList.remove('hidden');
+                    initTextReader(book, savedBookmark ? savedBookmark.percent : (savedEntry ? savedEntry.progress_percent : 1));
+                }
+                applyReaderTheme();
+                renderVirtualBookmarkInReader();
+            } catch (err) {
+                showToast('Error al abrir archivo: ' + err.message);
+            }
+        }
+
+        function closeReader() {
+            closeMobileReaderDrawer();
+            if (state.epubBook) {
+                state.epubBook.destroy();
+                state.epubBook = null;
+                state.epubRendition = null;
+            }
+            document.getElementById('epubViewer').innerHTML = '';
+            document.getElementById('virtualBookmarkOverlay').classList.add('hidden');
+            document.getElementById('readerOverlay').classList.add('hidden');
+            renderBooks();
+        }
+
+        async function initEpubReader(book, savedCfi) {
+            document.getElementById('readerLocationLabel').textContent = 'Abriendo libro...';
+            const src = book.blob ? await book.blob.arrayBuffer() : book.file_url;
+            state.epubBook = ePub(src);
+            await state.epubBook.ready;
+
+            try {
+                const nav = await state.epubBook.loaded.navigation;
+                const flatToc = [];
+                const walkToc = (items, depth = 0) => {
+                    (items || []).forEach(item => {
+                        if (item.label && item.href) {
+                            flatToc.push({ label: item.label.trim(), href: item.href, depth });
+                        }
+                        if (item.subitems && item.subitems.length) {
+                            walkToc(item.subitems, depth + 1);
+                        }
+                    });
+                };
+                walkToc(nav?.toc || []);
+                state.chapters = flatToc;
+                updateChaptersButtonsVisibility();
+            } catch (e) {}
+
+            await mountEpubRendition(savedCfi);
+
+            state.epubBook.locations.generate(1024).then(() => {
+                const currentLoc = state.epubRendition?.currentLocation();
+                if (currentLoc && currentLoc.start) {
+                    const pct = Math.min(100, Math.max(1, Math.round(state.epubBook.locations.percentageFromCfi(currentLoc.start.cfi) * 100)));
+                    document.getElementById('readerLocationLabel').textContent = `${pct}% completado`;
+                    updateReadingProgress(pct, currentLoc.start.cfi);
+                }
+            }).catch(() => {});
+        }
+
+        async function initPdfReader(book, startPage) {
+            const src = book.blob ? await book.blob.arrayBuffer() : book.file_url;
+            state.pdfDoc = await pdfjsLib.getDocument(typeof src === 'string' ? src : { data: src }).promise;
+            state.pdfPageNum = Math.min(Math.max(1, startPage), state.pdfDoc.numPages);
+            await renderPdfPage(state.pdfPageNum);
+        }
+
+        async function renderPdfPage(num) {
+            const page = await state.pdfDoc.getPage(num);
+            const viewport = page.getViewport({ scale: state.pdfScale });
+            const canvas = document.getElementById('pdfCanvas');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+
+            const pct = Math.round((num / state.pdfDoc.numPages) * 100);
+            document.getElementById('readerLocationLabel').textContent = `Página ${num} de ${state.pdfDoc.numPages} · ${pct}%`;
+            document.getElementById('readerChapterPill').textContent = `Pág. ${num} / ${state.pdfDoc.numPages}`;
+            document.getElementById('pdfViewer').scrollTop = 0;
+            updateReadingProgress(pct, String(num));
+            renderVirtualBookmarkInReader();
+        }
+
+        function changePdfZoom(delta) {
+            if (state.readerType !== 'pdf') return;
+            state.pdfScale = Math.min(2.4, Math.max(0.7, state.pdfScale + delta));
+            renderPdfPage(state.pdfPageNum);
+        }
+
+        function initTextReader(book, savedPct) {
+            const tv = document.getElementById('textViewer');
+            const content = book.sample_text || `${book.title}\nPor ${book.author}\n\nEste archivo local fue guardado en una sesión anterior. Vuelve a seleccionarlo desde Añadir libro o conecta Supabase para leerlo desde la nube.`;
+            tv.textContent = content;
+            tv.style.fontSize = `${state.readerFontSize}%`;
+            const pct = savedPct || 1;
+            document.getElementById('readerLocationLabel').textContent = `${pct}% completado`;
+            document.getElementById('readerChapterPill').textContent = 'Texto';
+            updateReadingProgress(pct, null);
+
+            const lines = content.split('\n');
+            const detected = [];
+            lines.forEach((line, idx) => {
+                const trimmed = line.trim();
+                if (/^(I+|V|X|\d+)\.\s+.+|^Cap[ií]tulo\s+\d+|^Pr[oó]logo|^Ep[ií]logo/i.test(trimmed)) {
+                    detected.push({ label: trimmed, lineRatio: idx / Math.max(1, lines.length), depth: 0 });
+                }
+            });
+            state.chapters = detected;
+            updateChaptersButtonsVisibility();
+        }
+
+        function updateChaptersButtonsVisibility() {
+            const hasChapters = state.chapters && state.chapters.length > 0;
+            const desktopBtn = document.getElementById('readerChaptersBtn');
+            const mobileBtn = document.getElementById('mobileChaptersBtn');
+            if (desktopBtn) desktopBtn.classList.toggle('hidden', !hasChapters);
+            if (mobileBtn) mobileBtn.classList.toggle('hidden', !hasChapters);
+        }
+
+        function openChaptersModal() {
+            const container = document.getElementById('chaptersListContainer');
+            if (!container) return;
+            if (!state.chapters || state.chapters.length === 0) {
+                container.innerHTML = `<p class="text-xs text-scholar-muted text-center py-6">Este libro no contiene índice de capítulos.</p>`;
+            } else {
+                container.innerHTML = state.chapters.map((ch, idx) => `
+                    <button type="button" onclick="goToChapter(${idx})"
+                        style="padding-left: ${14 + (ch.depth || 0) * 14}px"
+                        class="w-full text-left pr-3.5 py-2.5 rounded-xl hover:bg-scholar-navy/80 text-xs text-scholar-paper hover:text-scholar-gold transition flex items-center justify-between gap-2">
+                        <span class="truncate">${escapeHtml(ch.label)}</span>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-scholar-gold/60 shrink-0"></i>
+                    </button>
+                `).join('');
+            }
+            openModal('chaptersModal');
+        }
+
+        function goToChapter(index) {
+            const ch = state.chapters[index];
+            if (!ch) return;
+            if (state.readerType === 'epub' && state.epubRendition && ch.href) {
+                state.epubRendition.display(ch.href);
+            } else if (state.readerType === 'txt' && typeof ch.lineRatio === 'number') {
+                const tv = document.getElementById('textViewer');
+                tv.scrollTop = tv.scrollHeight * ch.lineRatio;
+            }
+            closeModal('chaptersModal');
+        }
+
+        function readerPrev() {
+            if (state.readerType === 'epub' && state.epubRendition) state.epubRendition.prev();
+            if (state.readerType === 'pdf' && state.pdfPageNum > 1) {
+                state.pdfPageNum--;
+                renderPdfPage(state.pdfPageNum);
+            }
+            if (state.readerType === 'txt') {
+                const tv = document.getElementById('textViewer');
+                tv.scrollBy({ top: -350, behavior: 'smooth' });
+                setTimeout(renderVirtualBookmarkInReader, 320);
+            }
+        }
+
+        function readerNext() {
+            if (state.readerType === 'epub' && state.epubRendition) state.epubRendition.next();
+            if (state.readerType === 'pdf' && state.pdfDoc && state.pdfPageNum < state.pdfDoc.numPages) {
+                state.pdfPageNum++;
+                renderPdfPage(state.pdfPageNum);
+            }
+            if (state.readerType === 'txt') {
+                const tv = document.getElementById('textViewer');
+                tv.scrollBy({ top: 350, behavior: 'smooth' });
+                setTimeout(renderVirtualBookmarkInReader, 320);
+            }
+        }
+
+        function changeReaderFontSize(delta) {
+            state.readerFontSize = Math.min(180, Math.max(80, state.readerFontSize + delta));
+            applyReaderTheme();
+            document.getElementById('textViewer').style.fontSize = `${state.readerFontSize}%`;
+        }
+
+        function setReaderTheme(theme) {
+            state.readerTheme = theme;
+            applyReaderTheme();
+        }
+
+        const PAPER_THEMES = {
+            ivory: { bg: '#FAF7F2', text: '#1E242B' },
+            sepia: { bg: '#E4D8C5', text: '#202B39' },
+            cream: { bg: '#F3E8D2', text: '#2D231E' }
+        };
+
+        function applyReaderThemeToContents(contents) {
+            if (!contents || !contents.document) return;
+            const t = PAPER_THEMES[state.readerTheme] || PAPER_THEMES.sepia;
+            const doc = contents.document;
+            let styleEl = doc.getElementById('nooklib-reader-style');
+            if (!styleEl) {
+                styleEl = doc.createElement('style');
+                styleEl.id = 'nooklib-reader-style';
+                doc.head.appendChild(styleEl);
+            }
+            const horizontalPad = window.innerWidth >= 900 ? '48px' : '22px';
+            styleEl.textContent = `
+                html, body {
+                    background-color: ${t.bg} !important;
+                    color: ${t.text} !important;
+                    font-size: ${state.readerFontSize}% !important;
+                }
+                body {
+                    font-family: 'Lora', Georgia, serif !important;
+                    line-height: 1.8 !important;
+                    margin: 0 auto !important;
+                    padding: 24px ${horizontalPad} !important;
+                    box-sizing: border-box !important;
+                    max-width: 100% !important;
+                }
+                p, div, blockquote, li {
+                    max-width: 60ch !important;
+                    margin-left: auto !important;
+                    margin-right: auto !important;
+                }
+                img, svg {
+                    max-width: 100% !important;
+                    height: auto !important;
+                    display: block !important;
+                    margin: 1em auto !important;
+                }
+                p {
+                    margin-bottom: 1em !important;
+                    text-align: justify !important;
+                }
+                h1, h2, h3, h4 {
+                    font-family: 'Cormorant Garamond', Georgia, serif !important;
+                    color: ${t.text} !important;
+                    max-width: 60ch !important;
+                    margin-left: auto !important;
+                    margin-right: auto !important;
+                    text-align: center !important;
+                }
+            `;
+        }
+
+        function applyReaderTheme() {
+            const t = PAPER_THEMES[state.readerTheme] || PAPER_THEMES.sepia;
+            const vp = document.getElementById('readerViewport');
+            const tv = document.getElementById('textViewer');
+            if (vp) vp.style.backgroundColor = t.bg;
+            if (tv) tv.style.color = t.text;
+
+            ['ivory', 'sepia', 'cream'].forEach(k => {
+                const sw = document.getElementById(`themeSwatch_${k}`);
+                if (sw) sw.classList.toggle('ring-2', k === state.readerTheme);
+                if (sw) sw.classList.toggle('ring-scholar-gold', k === state.readerTheme);
+            });
+
+            if (state.epubRendition && typeof state.epubRendition.getContents === 'function') {
+                const allContents = state.epubRendition.getContents() || [];
+                allContents.forEach(c => applyReaderThemeToContents(c));
+            }
+        }
+
+        function markBookAsFinished() {
+            if (!state.activeBook) return;
+            updateReadingProgress(100, null);
+            document.getElementById('readerLocationLabel').textContent = '100% completado';
+            showToast('Obra marcada como terminada');
+        }
+
+        // ==================== PROGRESO Y SUPABASE ====================
+        async function updateReadingProgress(percent, location) {
+            if (!state.activeBook || !state.currentUser) return;
+            const pct = Math.min(100, Math.max(0, Math.round(percent)));
+            const key = `${state.currentUser.id}_${state.activeBook.id}`;
+            const prev = state.progressMap[key] || {};
+
+            state.progressMap[key] = {
+                progress_percent: pct,
+                location: location !== null && location !== undefined ? location : prev.location,
+                updated_at: new Date().toISOString()
+            };
+            localStorage.setItem('nooklib_progress', JSON.stringify(state.progressMap));
+
+            const bottomBar = document.getElementById('readerBottomProgressBar');
+            const bottomPct = document.getElementById('readerBottomPct');
+            if (bottomBar) bottomBar.style.width = `${pct}%`;
+            if (bottomPct) bottomPct.textContent = `${pct}%`;
+
+            if (state.isCloudMode && state.supabase) {
+                try {
+                    await state.supabase.from('reading_progress').upsert({
+                        user_name: state.currentUser.id,
+                        book_id: state.activeBook.id,
+                        progress_percent: pct,
+                        last_location: String(state.progressMap[key].location || ''),
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'user_name,book_id' });
+                } catch (e) {}
+            }
+        }
+
+        async function connectSupabase() {
+            const url = document.getElementById('sbUrlInput').value.trim();
+            const key = document.getElementById('sbKeyInput').value.trim();
+            if (!url || !key) {
+                showToast('Ingresa la URL y la Anon Key');
+                return;
+            }
+            const ok = await initSupabaseClient(url, key, false);
+            if (ok) {
+                localStorage.setItem('nooklib_sb_url', url);
+                localStorage.setItem('nooklib_sb_key', key);
+                closeModal('supabaseModal');
+                showToast('Conectado a Supabase');
+            }
+        }
+
+        async function initSupabaseClient(url, key, silent) {
+            try {
+                state.supabase = window.supabase.createClient(url, key);
+                state.isCloudMode = true;
+                updateCloudStatusUI(true);
+                await syncFromSupabase();
+                return true;
+            } catch (err) {
+                state.isCloudMode = false;
+                updateCloudStatusUI(false);
+                if (!silent) showToast('No se pudo conectar a Supabase');
+                return false;
+            }
+        }
+
+        async function syncFromSupabase() {
+            if (!state.isCloudMode || !state.supabase) return;
+            try {
+                const { data: profilesData } = await state.supabase.from('profiles').select('*');
+                if (profilesData) {
+                    profilesData.forEach(p => {
+                        if (state.profiles[p.id]) {
+                            state.profiles[p.id].password_hash = p.password_hash;
+                        }
+                    });
+                    localStorage.setItem('nooklib_profiles', JSON.stringify(state.profiles));
+                }
+
+                const { data: booksData } = await state.supabase
+                    .from('books')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                if (booksData) {
+                    state.books = booksData;
+                }
+
+                const { data: progData } = await state.supabase.from('reading_progress').select('*');
+                if (progData) {
+                    progData.forEach(row => {
+                        state.progressMap[`${row.user_name}_${row.book_id}`] = {
+                            progress_percent: row.progress_percent,
+                            location: row.last_location || null,
+                            updated_at: row.updated_at
+                        };
+                    });
+                    localStorage.setItem('nooklib_progress', JSON.stringify(state.progressMap));
+                }
+
+                if (state.currentUser) renderBooks();
+            } catch (e) {}
+        }
+
+        function disconnectSupabase() {
+            localStorage.removeItem('nooklib_sb_url');
+            localStorage.removeItem('nooklib_sb_key');
+            state.supabase = null;
+            state.isCloudMode = false;
+            updateCloudStatusUI(false);
+            loadLocalDemoData();
+            closeModal('supabaseModal');
+            showToast('Desconectado de la nube');
+        }
+
+        function updateCloudStatusUI(connected) {
+            const authStatus = document.getElementById('authCloudStatus');
+            const badge = document.getElementById('menuCloudBadge');
+            if (authStatus) {
+                authStatus.innerHTML = connected
+                    ? `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Nube sincronizada`
+                    : `<span class="w-2 h-2 rounded-full bg-scholar-gold"></span> Modo local activo`;
+            }
+            if (badge) {
+                badge.className = connected ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-scholar-gold';
+            }
+        }
+
+        // ==================== UTILIDADES UI ====================
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (!input) return;
+            const isPwd = input.type === 'password';
+            input.type = isPwd ? 'text' : 'password';
+            if (icon) {
+                icon.setAttribute('data-lucide', isPwd ? 'eye-off' : 'eye');
+                lucide.createIcons();
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(msg) {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            el.className = 'px-4 py-2.5 rounded-2xl bg-scholar-plum border border-scholar-gold/40 text-scholar-paper text-xs font-medium shadow-scholar animate-modal';
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => el.remove(), 260);
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
